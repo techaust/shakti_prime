@@ -335,6 +335,17 @@ Skills loaded: `add-command`, `vercel-react-native-skills`.
 - **Pictures, for the prep.** `field-phones`' three were drawn in each project and six of the nine looked at; none is committed. Changed: `team-member-phones` (a second phone, the button, the emptied line with its new words). New: `hr-phones` and `phone-empty-question`. In `team-member-phones` the mask over the list's last sign-ins, behind the sheet, covers parts of the emptied phone's lines. `hr-people` (the tab Phones) and `notification-settings` (the new notice's row) change too, as lane 887 says.
 - **Not done:** no baseline is made and no `main` after #493 is taken in.
 
+### 25-12-2026, the lead: seat 3's findings, ruled
+
+**All eleven, in this slice, before it merges;** 1 to 6 each with a test that fails without it.
+
+- **1:** the sentence names the person whom the caller may see; otherwise it says that the phone was last used by somebody of another company and that an Executive can empty it. INCIDENTS §19 says the same and how to tell the phone.
+- **2:** both now: §19 says whom to tell and to record it for their company, and the earlier person's line says that the phone was emptied with a colleague's sign-in, by a definer that answers that one fact and no name. No notice to the other company: the giver records it there, as §19 says.
+- **6** is `main`'s own and is mended here: a wrong PIN counts in memory when the store refuses it, and the higher of the two counts. Nobody gets more tries than the rule by a full phone.
+- **10:** the pilot's steps name the place and first find the typed words, so that a pass means something.
+
+`main` is not taken in: it is about to move a great deal, and the lead does that join with the three notice lists in hand. What seat 2 finds in `fix/fu-phone-keeps` (lane 1014) is mended there by its own lane. Then `report: fu-phone-empty ready`; no further review.
+
 ## Review
 ### 25-12-2026, seat 3 (lane 906), of `a44aed228`
 
