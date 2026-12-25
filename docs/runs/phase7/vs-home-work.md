@@ -387,3 +387,16 @@ No file of the database, the domain or the contracts changed after `65c497f7f`, 
 **Pictures to make** (none made here): `home-work.spec.ts` `home-store`, `home-inventory-manager`, `home-project-manager`, `home-field-engineer`, `home-accounts` and `home-hr`, on three projects. The five that stand on the computer in light are older than these screens. The words of a visit under way may change `home-converter` and `home-lead` of `home.spec.ts` on a phone.
 
 ## Review
+
+### 25-12-2026, seat 2 (lane 953): interim, the review goes on
+Opus 5.6 at high, on `f4659423b` (code as of `a398a90cf`), with the production build of this worktree. No verdict yet. Confirmed so far:
+
+| Severity | Where | What is wrong, and how it shows |
+|---|---|---|
+| high | `apps/web/src/components/home/store-manager.tsx:124` | The Store Manager reads a green *Ready to leave* on goods that are held for payment: the read tells them no payment hold, and the page takes "no hold told" for "nothing holds it". On the journeys' own day too (the order to be collected) |
+| medium | `accounts.tsx:137`, `store-manager.tsx:255` | With two companies, *Dealers over their limit* and *Running low* name the first company's three and never the second's, however far over or low |
+| medium | `project-manager.tsx:69`, `apps/web/src/screens/home-work.ts` (`clashesOf`) | "7 clashes" in the title, three on the list, and no word of the other four; one engineer's two separate pairs are one line that says all four visits clash with each other |
+| medium | `screens/home-work.ts` (`addLanes`) | Rooftop projects whose subsidy steps are not started are left out of *Subsidy, by stage* and of its sentence, though the page behind the link has a lane of them |
+| low | `project-manager.tsx` (`Tomorrow`); `hr.tsx` | With two companies *Tomorrow* stops at 6 of 12 visits and does not say so; "-2 days left to take." |
+
+912 comparisons of a number with the tables and with its list hold, in four companies and at four hours, midnight's two sides among them.
