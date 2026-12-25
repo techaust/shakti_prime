@@ -19,9 +19,9 @@ const COLLECT = [
   'photos',
   'signature',
 ] as const;
-const KEEP = ['tax', 'kyc', 'recordings', 'media', 'enquiries', 'audit'] as const;
+const KEEP = ['tax', 'kyc', 'recordings', 'media', 'enquiries', 'stop', 'audit'] as const;
 /** The kinds of record that leave something behind, with a sentence saying what. */
-const KEEP_NOTES = ['recordings', 'media'] as const;
+const KEEP_NOTES = ['recordings', 'media', 'stop'] as const;
 
 type Section = (typeof SECTIONS)[number];
 

@@ -25,6 +25,7 @@ import {
   recordWhatsAppStatus,
   sendWhatsAppMessage,
   startPrivacyRequest,
+  stopSignsOf,
 } from '@shakti/domain';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -310,6 +311,105 @@ describe('a message waiting to go when its person is erased', () => {
         messageId: c.messageId,
       }),
     ).toMatchObject({ claimed: false });
+  });
+});
+
+/** The sign by which the number is remembered, and whether it stands on the list. */
+const signOf = (e164: string) => stopSignsOf(e164)[0]?.[1] ?? '';
+const listed = async (e164: string): Promise<boolean> => {
+  const rows = await asMigrator(
+    (m) => m`select 1 from whatsapp_stops where sign = ${signOf(e164)}`,
+  );
+  return rows.length === 1;
+};
+const say = (c: { waId: string }, words: string, id = wamid(c.waId)) =>
+  deliver(delivery({ messages: [text(c.waId, words, id)] }));
+/** What becomes of a text a colleague types in the chat that message opened. */
+async function typedIn(threadId: string): Promise<string | undefined> {
+  const [row] = await asMigrator(
+    (m) =>
+      m<{ account_id: string }[]>`select account_id from whatsapp_threads where id = ${threadId}`,
+  );
+  expect(row?.account_id).toBeTruthy();
+  try {
+    await executeCommand(exec, scope, sendWhatsAppMessage, {
+      entityId: 1,
+      threadId,
+      kind: 'text',
+      body: 'Our visit is tomorrow',
+    });
+  } catch (e) {
+    return (e as DomainError).details?.reason as string;
+  }
+  return undefined;
+}
+
+describe('a STOP whose person was erased', () => {
+  it('is in force when they write again, is lifted by START, and no line of a log holds the sign or the number', async () => {
+    const lines: string[] = [];
+    const spies = (['log', 'info', 'warn', 'error'] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation((...line: unknown[]) => {
+        lines.push(line.map(String).join(' '));
+      }),
+    );
+    const out = vi.spyOn(process.stdout, 'write').mockImplementation((line) => {
+      lines.push(String(line));
+      return true;
+    });
+    let e164: string;
+    try {
+      const c = await whatsappCustomer(1);
+      e164 = c.e164;
+      await say(c, 'STOP');
+      await erase(c.contactId);
+      expect(await listed(e164)).toBe(true);
+
+      const back = wamid(c.waId);
+      await say(c, 'Hello, I need a pump', back);
+      const threadId = await threadOf(back);
+      expect(await listed(e164)).toBe(false);
+      expect(await typedIn(threadId)).toBe('whatsapp_opted_out');
+      const waiting = await asMigrator(
+        (m) =>
+          m`select 1 from whatsapp_messages where thread_id = ${threadId} and direction = 'outbound'`,
+      );
+      expect(waiting).toHaveLength(0);
+
+      await say(c, 'START');
+      expect(await typedIn(threadId)).toBeUndefined();
+    } finally {
+      for (const spy of [...spies, out]) spy.mockRestore();
+    }
+    const sign = signOf(e164);
+    expect(lines.filter((l) => l.includes(sign) || l.includes(e164.slice(-10)))).toEqual([]);
+    expect(await placesOf(sign)).toEqual([]);
+  });
+
+  it.each([
+    ['STOP', true],
+    ['START', false],
+  ])('follows a %s delivered again after its chat was erased', async (words, keptAfter) => {
+    const c = await whatsappCustomer(1);
+    if (words === 'START') await say(c, 'STOP');
+    const id = wamid(c.waId);
+    // Recorded, and the handler stopped before it read the word.
+    await executeCommand(workers(), scope, recordInboundWhatsApp, {
+      phoneNumberId: channel.phoneNumberId,
+      waId: c.waId,
+      providerMessageId: id,
+      kind: 'text',
+      body: words,
+      buttonPayload: null,
+      sentAt: new Date().toISOString(),
+      handledBy: 'people',
+    });
+    await erase(c.contactId);
+    expect(await listed(c.e164)).toBe(!keptAfter);
+    await new Promise((done) => setTimeout(done, 1_100));
+    await say(c, words, id);
+    expect(await listed(c.e164)).toBe(keptAfter);
+    // It made nobody, and the number stands nowhere.
+    expect(await placesOf(c.waId, c.waId.slice(2))).toEqual([]);
   });
 });
 

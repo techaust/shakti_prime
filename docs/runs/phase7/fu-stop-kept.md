@@ -83,7 +83,9 @@ A consent is recorded in five places (`create-lead.ts:288`, `repeat-enquiry.ts:2
 
 **Begun:** `crm.contact.update` (above): written, its two tests not run yet, its definer not in the slot's database yet. The whole db suite is running for the first time.
 
-**Not begun:** the webhook's handler with START and an erased chat (`apps/web/tests`); each rule taken out once to see its test fail; the notice, SECURITY, DATABASE, API, DEPLOY; the domain and web suites; the journey; the last checks.
+**Written, not run yet:** the webhook's handler with a STOP, an erasure and START (`apps/web/tests/erased-chats.test.ts`, "a STOP whose person was erased"). **Written:** the notice, SECURITY §5 and §7, DATABASE, API, DEPLOY §1 and §5.
+
+**Not begun:** each rule taken out once to see its test fail; the domain and web suites; the journey; the last checks.
 
 **Point 3, as I answer it (not yet tested):** the database can hold it without seeing the key. It decides itself which numbers are stopped, under its locks, and refuses to let one go without a sign for that row. What it cannot check is that the sign is of that number: that is trusted to the app's process, which alone has the key. It does refuse one sign for two numbers and a sign of a wrong shape.
 
@@ -96,6 +98,6 @@ A consent is recorded in five places (`create-lead.ts:288`, `repeat-enquiry.ts:2
 
 **The slot's database** holds 0526 and 0527 as I applied them by hand, noted in its journal. Whoever takes over needs a new one.
 
-**Next step:** the tests of `crm.contact.update`, the webhook's handler, then the documents.
+**Next step:** those two test files, then the rules taken out one by one, then the suites.
 
 ## Review

@@ -18022,6 +18022,11 @@
             "what": "Enquiries that did not go ahead",
             "period": "Your details are removed 24 months after we last heard from you"
           },
+          "stop": {
+            "what": "Your request to stop our WhatsApp messages",
+            "period": "Until you ask for messages again",
+            "note": "If your details are erased, we remember the request by a mark made from your phone number. Nobody can read the number from it."
+          },
           "audit": {
             "what": "The record of who changed what, and when",
             "period": "8 years"
