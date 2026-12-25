@@ -692,7 +692,7 @@ describe('the release workflow', () => {
     expect(runs(RELEASE).split('id-token: write').length - 1).toBe(2);
     expect(variables).toMatch(/\n {4}permissions:\n {6}contents: read\n {6}id-token: write\n/);
     expect(deploy).toMatch(/\n {4}permissions:\n {6}contents: write\n {6}id-token: write\n/);
-    expect(build).toMatch(/\n {4}permissions:\n {6}contents: read\n {4}steps:\n/);
+    expect(runs(build)).toMatch(/\n {4}permissions:\n {6}contents: read\n {4}env:\n/);
     for (const without of [check, build]) expect(runs(without)).not.toContain('id-token');
     // Every step of a job with the token can ask for it, so these jobs run only their own scripts,
     // GitHub's checkout and artifact actions, AWS's sign-in and the AWS CLI.
@@ -751,7 +751,7 @@ describe('the release workflow', () => {
       'path: ${{ runner.temp }}/variables',
     );
     expect(step(build, 'The variables')).toMatch(
-      /name: production-variables\n\s+path: apps\/web\n/,
+      /name: production-variables\n\s+path: apps\/web(?:\n|$)/,
     );
     const folder = mkdtempSync(join(tmpdir(), 'variables-'));
     try {
