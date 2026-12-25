@@ -530,12 +530,12 @@ When Tally's data is restored from a backup, or its data folder copied from anot
 
 ## 41. No Executive can manage a company's people
 Shakti Prime never lets the widest Executive's companies become fewer, but a company can be left with no Executive of its own while others remain elsewhere: its only Executive left, or lost the role before another had it ([SECURITY §2](../07-security.md#2-identity-and-authentication)).
-- **What it looks like:** nobody can invite, suspend or change the roles of the people of that company; Team members says to ask an Executive who works in every company, and there is none.
+- **What it looks like:** nobody can invite, suspend or change the roles of the people of that company; People says to ask an Executive who works in every company, and there is none.
 - **Who acts:** the owner decides who becomes an Executive; the developer does it, since no screen can.
-1. If an Executive of every company is left, no developer is needed: they choose **All companies**, open **Admin › Team members** and use **Change roles** to make somebody Executive of that company.
+1. If an Executive of every company is left, no developer is needed: they choose **All companies**, open **Admin › People** and use **Change roles** to make somebody Executive of that company.
 2. Otherwise the developer adds a new person: `pnpm --filter web invite-executive -- --email <their address> --name "<their name>" --force`, with that environment's `DATABASE_URL_MIGRATOR`. It makes somebody not yet in Shakti Prime an Executive of the four companies it was set up with, and prints a link to choose a password. An address that is there already is refused: use another address of the person's.
 3. The person opens the link, chooses a password and sets up the authenticator app; then they do step 1 for whoever is to stay the company's Executive.
 4. When nobody but the added person was meant to keep every company, an Executive of every company takes their roles down to the ones they need.
 - **A company added after the four, or one taken back from the archive:** step 2 does not reach a company added later, and no screen archives a company or takes one back. Whoever writes that change first names who holds the Executive role there.
 - **Meanwhile:** the company's people work as usual with the roles they have; a person who left it and can still sign in is closed by an Executive of all their companies, so step 2 comes first when one waits.
-- **When it is recovered:** **Admin › Team members**, with that company chosen, shows an active Executive.
+- **When it is recovered:** **Admin › People**, with that company chosen, shows an active Executive.

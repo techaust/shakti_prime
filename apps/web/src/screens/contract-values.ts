@@ -11,7 +11,7 @@
 // The app shell's own: the theme, contrast and password values.
 export { CONTRASTS, isTheme, PASSWORD_MIN_LENGTH, THEMES } from './theme-values';
 
-// Team members, sessions and what a role may see.
+// People, sessions and what a role may see.
 export {
   USER_STATUSES,
   SESSION_REVOKE_REASONS,

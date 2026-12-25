@@ -750,7 +750,7 @@ describe('suspend and reactivate give the true status', () => {
       'invited',
     );
     expect((await run<UserDto>(exec, reactivateUser, { userId: active.id })).status).toBe('active');
-    // Team members reads each so too: Invited, and not among the people who work.
+    // People reads each so too: Invited, and not among the people who work.
     for (const [person, status] of [
       [invited, 'invited'],
       [active, 'active'],

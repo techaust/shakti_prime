@@ -102,6 +102,22 @@ test.describe('who needs somebody, and what ends it', () => {
     await expect(page.getByRole('link', { name: /^Needs you 1/ })).toBeVisible();
     await expectNoAxeViolations(page);
 
+    // The invitation goes out once more from their own page, with a link that takes the first one's
+    // place, which is the one they use below.
+    await row.getByRole('link', { name: run.caller, exact: true }).click();
+    const again = await hydrated(page.getByRole('button', { name: 'Send invitation again' }));
+    await again.click();
+    const asked = page.getByRole('alertdialog', {
+      name: `Send ${run.caller} the invitation again?`,
+    });
+    await expect(asked).toContainText(`A new email goes to ${emailOf(run.caller)}`);
+    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
+    await asked.getByRole('button', { name: 'Not now' }).click();
+    await expect(again).toBeFocused();
+    await again.click();
+    await asked.getByRole('button', { name: 'Send invitation' }).click();
+    await expect(page.getByText(`Invitation sent to ${emailOf(run.caller)}.`)).toBeVisible();
+
     // Signed in, the invitation is no longer asked about; the team still is.
     await (await firstSignIn(browser, run.caller)).context().close();
     await find(page, run.caller, 'needs_you');
@@ -167,7 +183,10 @@ test.describe('who needs somebody, and what ends it', () => {
     await caller.context().close();
   });
 
-  test('a suspended person’s leads are moved, and they work again', async ({ page, browser }) => {
+  test('a suspended person’s leads are moved, and they are reactivated', async ({
+    page,
+    browser,
+  }) => {
     test.setTimeout(240_000);
     await invite(page, run.other);
     await (await firstSignIn(browser, run.other)).context().close();
@@ -204,9 +223,9 @@ test.describe('who needs somebody, and what ends it', () => {
     await expect(page.getByText(`1 lead moved from ${run.caller}.`)).toBeVisible();
     await expect(band).toHaveCount(0);
 
-    await chooseFromMore(page, 'Let them work again');
-    const again = page.getByRole('alertdialog', { name: `Let ${run.caller} work again?` });
-    await again.getByRole('button', { name: 'Let them work again' }).click();
+    await chooseFromMore(page, 'Reactivate');
+    const again = page.getByRole('alertdialog', { name: `Reactivate ${run.caller}?` });
+    await again.getByRole('button', { name: 'Reactivate' }).click();
     await expect(page.getByText(`${run.caller} can sign in again.`)).toBeVisible();
     await expect(page.getByRole('main').getByText('Suspended', { exact: true })).toHaveCount(0);
   });

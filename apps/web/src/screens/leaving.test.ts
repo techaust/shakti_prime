@@ -102,7 +102,7 @@ describe('what an Executive does about somebody who left', () => {
   });
 });
 
-describe('whether Team members lists what stands in a name', () => {
+describe('whether their page in People lists what stands in a name', () => {
   const user = { id: USER, status: 'offboarded', left: true } as const;
 
   it('does of whoever left or is suspended, and no more once a staff list has them back', () => {
