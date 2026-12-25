@@ -107,7 +107,7 @@ The order, the words and the rule "a line stands while its command would refuse"
 
 - **Done:** the code, the words, the documents and the tests above. Green: the unit tests (web 4,667 with one skipped, domain 4,858, contracts 401, db 259) before the last wording change, and home, screens and shell again after it (1,123); typecheck of contracts, db, domain and web; lint of the folders changed; copy lint; the format check; `demo-data.test.ts` 12 of 12.
 - **Not done:** the whole security suite on a fresh database (asked of the coordinator). Since the split got its own name on Home, the build, the page weights and the two journeys have not run again; before that change every page was within its limit and both journeys passed in desktop-light. The older journeys over the changed pages have not run at all, nor have the Linux screenshots.
-- **What failed last:** one expectation in `own-presences.test.ts`, mended in a9cddeb2f; the suites that use the changed domain code are running with it.
+- **What failed last:** one expectation in `own-presences.test.ts`, mended in a9cddeb2f; the 29 suite files that use the changed domain code then passed on the old database (750 tests).
 - **Next step:** the whole security suite on a fresh database, then build, page weights and the journeys on another.
 - **Not on GitHub:** nothing of the code. The Postgres on 54332 holds my own databases, which may be dropped: `first_steps`, `first_steps_volume`, `walk_empty`, `walk_demo`, `first_morning`, `first_demo`.
 
