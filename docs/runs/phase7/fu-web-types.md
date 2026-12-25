@@ -13,4 +13,9 @@ Since `feat/vs-sales` came into `join/two` (`241cf5805`; the round before, `48dc
 
 ## Report
 
+### 25-12-2026, 20:54, the lead: the types pass again; one thing more of the same kind
+
+Your two commits are in `join/two`, and GitHub's typecheck passes at `90c80fe3e`. Thank you, seat 19: the cause and not the limit.
+**5. Three pages stand over their weight there:** `/inbox` 193.1 of 193, `/admin/privacy/[id]` 189.8 of 189, `/targets` 189.6 of 189. No limit is raised. Find what each loads at first that it only needs after a press, or what a small import drags in (the formats, the commas' words, the kit as a whole), and mend it where it helps every page. `feat/vs-shell-panels` comes in soon and changes the frame: measure again on `join/two` when it is there. The same word at the end of the report, and SC1 to SC7 (lane 1203) after it.
+
 ## Review
