@@ -176,7 +176,10 @@ journey('homeProjects', 'the project manager', async (page) => {
   await expect(away).toBeVisible();
   // Away the whole day, so on a computer it runs through the whole line.
   if (projectName() !== 'phone') {
-    const [from, all] = await Promise.all([away.boundingBox(), day(page).boundingBox()]);
+    const [from, all] = await Promise.all([
+      away.locator('xpath=ancestor::li[1]').boundingBox(),
+      day(page).boundingBox(),
+    ]);
     expect((from?.width ?? 0) / (all?.width ?? 1)).toBeGreaterThan(0.7);
   }
   await expect(main(page).getByText('A private reason')).toHaveCount(0);
