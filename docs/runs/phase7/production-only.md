@@ -809,7 +809,7 @@ Opus 5.6 at high, in the cloud. No hosted service was called, and no checks file
 4. **One point stands otherwise than the ruling's words.** The migrations are looked at with the tables already held, right before the emptying, and not as its last statement: by then their own table is emptied. Nobody can change it in between. The strangers are looked at last, as ruled.
 
 #### What was mended
-Each was seen on the first round's code by the new tests: 56 failed there (4 unit, 52 on databases). Line numbers are in `packages/db/src/clean-start/`. Tests: *R* refusals, *I* interrupted, *B* back, *L* look, *H* rehearsal, *U* unit.
+Each was seen on the first round's code by the new tests: 56 failed there (4 unit, 52 on databases), two of them (R7 and the logins of R9) also through a slip in the test itself; those two were seen afterwards, by taking the guard out. Line numbers are in `packages/db/src/clean-start/`. Tests: *R* refusals, *I* interrupted, *B* back, *L* look, *H* rehearsal, *U* unit.
 
 | Finding | Mend | Test | Seen before |
 |---|---|---|---|
