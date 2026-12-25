@@ -1238,12 +1238,16 @@ export const FIELD_PHONES = {
     phone: { name: 'E2E phone owner phone', deviceId: '0199e2e0-0000-4000-8000-00000000f013' },
   },
   ownerModel: 'Redmi Note 13',
-  // fu-phone-empty: each owner's two lost phones, made again by every seed run: one the Project
-  // Manager orders emptied, one an Executive does. The last digits of a project's phones follow its
-  // owner's own.
+  // fu-phone-empty: each owner's lost phones, made again by every seed run: one the Project Manager
+  // orders emptied, one an Executive does, one a colleague used after them (the next project's
+  // owner), one two people order at once, and one whose order is taken back. The last digits of a
+  // project's phones follow its owner's own.
   lost: {
     byManager: { model: 'Poco M6', digit: '2' },
     byExecutive: { model: 'Moto G34', digit: '3' },
+    shared: { model: 'Realme C53', digit: '4' },
+    raced: { model: 'Nokia G42', digit: '5' },
+    takenBack: { model: 'Itel P55', digit: '6' },
   },
 } as const satisfies {
   owners: Record<ProjectName, { name: string; deviceId: string }>;
@@ -1264,6 +1268,10 @@ export function lostPhoneOf(project: ProjectName, by: keyof typeof FIELD_PHONES.
     waiting: { changes: 5, photos: 2 },
   };
 }
+
+/** The colleague who used a project's `shared` phone after its owner: the next project's owner. */
+export const phoneColleagueOf = (project: ProjectName): ProjectName =>
+  PROJECTS[(PROJECTS.indexOf(project) + 1) % PROJECTS.length] ?? project;
 
 /** The sign-in email of a project's phone owner. */
 export const fieldPhoneOwnerKey = (project: ProjectName) => `fieldPhoneOwner-${project}`;

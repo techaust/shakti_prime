@@ -10,7 +10,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { FIELD_PHONES, lostPhoneOf, SNAPSHOT_COMPANY } from './support/users';
+import { FIELD_PHONES, lostPhoneOf, phoneColleagueOf, SNAPSHOT_COMPANY } from './support/users';
 
 // F1 (docs/03-roadmap-appendix/phase4.md §6.4): Admin › Team members › Phones. An Executive signs a
 // lost phone out of the field app; the phone's next call to the BOS is refused (mobile-auth.test.ts).
@@ -168,6 +168,150 @@ test.describe('as an Executive', () => {
     // The register already has it: the link leads to that entry.
     await last.getByRole('link', { name: 'Enter it in the register' }).click();
     await expect(page.getByRole('heading', { name: 'Privacy incident', level: 1 })).toBeVisible();
+  });
+
+  test('is told whose phones to open when a colleague used it last, and that it went with theirs', async ({
+    page,
+  }) => {
+    const project = projectName();
+    const phone = lostPhoneOf(project, 'shared');
+    const owner = FIELD_PHONES.owners[project].name;
+    const colleague = FIELD_PHONES.owners[phoneColleagueOf(project)].name;
+    const item = itemOf(await openPhones(page, owner), phone);
+    await expect(item.getByText(/^Waiting on the phone at .+: 3 changes, 2 photos/)).toBeVisible();
+    await item.getByRole('button', { name: `Empty this phone: ${phone.model}` }).click();
+    const question = page.getByRole('alertdialog', { name: `Empty ${phone.model}?` });
+    await question.getByRole('button', { name: 'Empty this phone' }).click();
+    await expect(
+      question.getByText(`${colleague} signed in on this phone last. Open the phones of`),
+    ).toBeVisible();
+    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
+
+    // From the colleague's phones, for both.
+    const theirs = itemOf(await openPhones(page, colleague), phone);
+    await theirs.getByRole('button', { name: `Sign out and empty ${phone.model}` }).click();
+    await question.getByRole('button', { name: 'Sign out and empty' }).click();
+    await expect(theirs.getByText('To be emptied', { exact: true })).toBeVisible();
+    await phoneAsks(page, phone);
+    await phoneAsks(page, phone, { changes: 1, photos: 0 });
+
+    const first = itemOf(await openPhones(page, owner), phone);
+    await expect(first.getByText('Emptied', { exact: true })).toBeVisible();
+    await expect(
+      first.getByText(/it was emptied under a colleague's sign-in\. What this person had not sent/),
+    ).toBeVisible();
+    await expect(
+      first.getByText(/^The last the phone said of this person's work, on .+: 3 changes and 2/),
+    ).toBeVisible();
+    await expect(first.getByText(new RegExp(colleague))).toHaveCount(0);
+    await expect(first.getByRole('button')).toHaveCount(0);
+    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+  });
+
+  test('sees how a phone stands when somebody, or the phone, was first', async ({
+    page,
+    browser,
+  }) => {
+    const project = projectName();
+    const phone = lostPhoneOf(project, 'raced');
+    const owner = FIELD_PHONES.owners[project].name;
+    const item = itemOf(await openPhones(page, owner), phone);
+    await expect(item.getByText('Signed in', { exact: true })).toBeVisible();
+
+    // With twice the text, each button's words go on a second line, inside the card.
+    const large = await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+    const card = await item.boundingBox();
+    for (const button of await item.getByRole('button').all()) {
+      const box = await button.boundingBox();
+      expect((box?.x ?? 0) + (box?.width ?? 9999)).toBeLessThanOrEqual(
+        (card?.x ?? 0) + (card?.width ?? 0),
+      );
+    }
+    await large.evaluate((style) => {
+      (style as HTMLStyleElement).remove();
+    });
+
+    const manager = await browser.newContext(signedInAs('projectManager'));
+    try {
+      const theirs = await manager.newPage();
+      const line = itemOf(await openPhones(theirs, owner), phone);
+      await line.getByRole('button', { name: `Sign out and empty ${phone.model}` }).click();
+      await theirs
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'Sign out and empty' })
+        .click();
+      await expect(line.getByText('To be emptied', { exact: true })).toBeVisible();
+    } finally {
+      await manager.close();
+    }
+    // This page still says Signed in: the order is refused, and the page then says how it stands.
+    await item.getByRole('button', { name: `Sign out and empty ${phone.model}` }).click();
+    const question = page.getByRole('alertdialog', { name: `Empty ${phone.model}?` });
+    await question.getByRole('button', { name: 'Sign out and empty' }).click();
+    await expect(
+      question.getByText('This phone has already been asked to empty itself.'),
+    ).toBeVisible();
+    await question.getByRole('button', { name: 'Keep it as it is' }).click();
+    await expect(item.getByText('To be emptied', { exact: true })).toBeVisible();
+    await expect(item.getByText('Signed in', { exact: true })).toHaveCount(0);
+
+    // The phone hears it, and then the office would take it back.
+    await expect(item.getByText('The phone has not been reached yet.')).toBeVisible();
+    await phoneAsks(page, phone);
+    await item.getByRole('button', { name: `Keep what is on it: ${phone.model}` }).click();
+    await expect(
+      item.getByText(/^The phone has been reached, so it may already be empty\./),
+    ).toBeVisible();
+    await expect(
+      item.getByText(/^Reached on .+\. It has not said that it is done\.$/),
+    ).toBeVisible();
+    await expect(item.getByText('The phone has not been reached yet.')).toHaveCount(0);
+    await expect(item.getByRole('button', { name: /^Keep what is on/ })).toHaveCount(0);
+  });
+
+  test('is offered the register at once, and the entry says when the order was taken back', async ({
+    page,
+  }) => {
+    const project = projectName();
+    const phone = lostPhoneOf(project, 'takenBack');
+    const owner = FIELD_PHONES.owners[project].name;
+    const item = itemOf(await openPhones(page, owner), phone);
+    await item.getByRole('button', { name: `Sign out and empty ${phone.model}` }).click();
+    // The order goes through; the list that is read again after it is lost on the way.
+    let sent = 0;
+    await page.route('**/hr/phones**', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      sent += 1;
+      return sent === 1 ? route.fallback() : route.abort();
+    });
+    await page
+      .getByRole('alertdialog', { name: `Empty ${phone.model}?` })
+      .getByRole('button', { name: 'Sign out and empty' })
+      .click();
+    await expect(item.getByText('To be emptied', { exact: true })).toBeVisible();
+    await expect.poll(() => sent).toBeGreaterThan(1);
+    await expect(item.getByText(/^The Executives of the company are told/)).toHaveCount(0);
+    const register = item.getByRole('link', { name: 'Enter it in the register' });
+    await expect(register).toBeVisible();
+    await page.unroute('**/hr/phones**');
+
+    await register.click();
+    const record = page.getByRole('dialog', { name: 'Record a privacy incident' });
+    await record.getByLabel('Records affected').fill('3');
+    await record.getByRole('button', { name: 'Record incident' }).click();
+    await expect(page.getByText('The phone has not said that it is empty yet.')).toBeVisible();
+    const entry = page.url();
+
+    const again = itemOf(await openPhones(page, owner), phone);
+    await again.getByRole('button', { name: `Keep what is on it: ${phone.model}` }).click();
+    await expect(again.getByText('Signed out', { exact: true })).toBeVisible();
+    await page.goto(entry);
+    await expect(
+      page.getByText('The office took this back, so what is on the phone stays on it.'),
+    ).toBeVisible();
+    await expect(page.getByText('Taken back', { exact: true })).toBeVisible();
+    await expect(page.getByText('The phone has not said that it is empty yet.')).toHaveCount(0);
+    await expectNoAxeViolations(page);
   });
 
   test('signs a lost phone out', async ({ page }) => {
