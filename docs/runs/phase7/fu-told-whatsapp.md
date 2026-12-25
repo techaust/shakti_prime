@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): messages to customers |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the last look at `fix/fu-visit-cancelled`; built by seat 2, Opus 5.6 at high |
-| State | the review's round is built and pushed by seat 7; an empty database on 54331 is asked for the full security suite |
-| Next step | an empty database, the full security suite, then a seeded one for the journeys, the build and the page weights, and the report `fixes` |
+| State | the review's round is built; the full suite failed 5 cases in one run, all in tests and fixed since, so it is not green in one run yet |
+| Next step | GitHub's run of `a7448ba43` or an empty database for the one green run, a seeded database for the three journeys, then the report `fixes` |
 
 ## Brief
 N1 to N5 stand with their cases in the last section of [fu-visit-cancelled](fu-visit-cancelled.md); each is low by itself, together they are the customers nobody tells.
@@ -191,9 +191,9 @@ The seven wip commits of seat 2 (0bf2ef17d to 90bd19782), read line by line; the
 | L8 | also a number in use whose WhatsApp id was taken away | yes, two ways |
 | L9 | A notice that failed after its record is found by the sweep, for a cancellation; for any other message its log line is all that is left | yes |
 | L10 | tested | yes, two ways |
-| Once for one visit and one reason | by the visit, whoever is asked; two at one moment wait for one another | yes, four ways; "called about is not told of again" got a new test after its rule was missed, and **that rule was not broken again** |
+| Once for one visit and one reason | by the visit, whoever is asked; two at one moment wait for one another | yes, four ways; "called about is not told of again" got a new test after its rule was missed |
 
-39 of 40 breaks were seen by a test in the end: four were missed at first and got a test (18 cases in `visit-left-waiting` now, 32 in `visit-told-again`); three of those four were broken again and seen, the fourth is the one in bold above.
+All 40 breaks are seen by a test: four were missed at first and got one (18 cases in `visit-left-waiting` now, 32 in `visit-told-again`), and each was broken again and seen, the last of them in the section below.
 
 **The random lives, own seeds**
 400 lives, compared before any event was given a second time: 200 free (seeds 21000 to 21199), 120 that favour two visits at one time (20000 to 20119), 80 with two people at once on two connections (22000 to 22079); 2,079 messages, 275 notices. Then 41 more on the last functions (20087, 20120 to 20139, 21200 to 21209, 22080 to 22089): 234 messages, 18 notices. The lives use STOP, reports that come late, answers that never come, a worker that stops, another person writing, a changed engineer, an ended project and two joined customers parted. The last function change (a visit moved away and back) came at about life 325, so the lives before it ran on the function before it.
@@ -240,6 +240,23 @@ Skills loaded: none.
 ### 25-12-2026, 13:20, the lead: the suites run on GitHub
 
 Every suite, each on an empty database of its own, the build, the page weights and the journeys run now on GitHub for `a7448ba43`. This lane goes on with what needs no database here; the lead writes what failed into this file. The seat session makes its own database fresh only for what is changed after that commit.
+
+### 25-12-2026, seat 7: the full suite, the last break, the build
+
+**The full security suite on the empty 54331, every workspace in one run (commit 7031d36e7): not green.** db 3,985 passed and 1 failed, domain 4,045 passed and 4 failed, web 1,133 passed and 3 skipped. The five were tests that had not followed the round; no code changed for them. They are fixed in `a7448ba43` and pass on the used database (domain, the three files 109; db, `phase4-sweep` and `grants` 495). **The suite has not been run whole since the fix.**
+
+| Case | Why | What changed |
+|---|---|---|
+| db `phase4-sweep`, the control of `notice_visit_call_people` | It named nobody and counted on other suites' people being there, which an empty database has not | it names the person of the sweep's records |
+| domain `visits`, "tells the customer again when a visit moves back" | **An expectation of an existing test, for the lead to see.** The case left every message waiting; a visit back at its first time is not queued a second time while the first message still waits (the walk's 20087) | the messages are now sent between the moves, as the case's title says, and every expected answer stays |
+| domain `whatsapp-quotes`, two cases | the send's facts have two more fields, `peopleTold` and `untold` | the fields are named |
+| domain `reader-parity` | `readActsWaiting` and `readVisitUntold` were not in its list | both are read on both pools |
+
+**The missing break:** with "nothing more is sent once the office was asked to call" taken out, "and no message goes once the office was asked, though they can be written to again" fails. So all 40 breaks are seen by a test.
+
+**Checks on `a7448ba43`:** whole-repository lint clean; typecheck of domain and db clean; `pnpm build` passes; the page weights are within budget (153 pages).
+
+**Not run:** the journeys `e2e/visits.spec.ts`, `e2e/project-visits.spec.ts` and `e2e/notifications.spec.ts`; they wait for a seeded database, or for GitHub's run. No picture was made. Decision 1 above (a visit WhatsApp never told of) stays for the lead.
 
 ## Review
 
