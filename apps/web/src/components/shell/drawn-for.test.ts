@@ -122,9 +122,16 @@ const saysIt = (path: string, seen = new Set<string>()): boolean => {
     )
   );
 };
-/** Pages that show nothing of their own: they lead on to another address. */
-const LEADS_ON = (path: string) =>
-  /\bredirect\(/.test(sourceOf(path).tree.text) && !/<[A-Z]/.test(sourceOf(path).tree.text);
+/** A page that shows nothing of its own, since it leads on to another address: no element in it. */
+function leadsOn(path: string): boolean {
+  let draws = false;
+  const visit = (node: ts.Node) => {
+    draws ||= tagOf(node) !== '' || ts.isJsxFragment(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceOf(path).tree);
+  return !draws && /\bredirect\(/.test(sourceOf(path).tree.text);
+}
 
 describe('every page of the BOS says which companies it was drawn for', () => {
   const named = (paths: readonly string[]) =>
@@ -132,7 +139,7 @@ describe('every page of the BOS says which companies it was drawn for', () => {
 
   it('is drawn with Page or DrawnFor, by itself or in a part it brings', () => {
     expect(pages.length).toBeGreaterThan(190);
-    expect(named(pages.filter((path) => !LEADS_ON(path) && !saysIt(path)))).toEqual([]);
+    expect(named(pages.filter((path) => !leadsOn(path) && !saysIt(path)))).toEqual([]);
   });
 
   it('also where a screen, a form or a part fetched later draws the header itself', () => {

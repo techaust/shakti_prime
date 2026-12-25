@@ -25,12 +25,13 @@ import {
 import { sectionEntities, type HomeSection } from '../screens/home';
 import { TEST_CLOCK_COOKIE, testClockFrom } from '../test-clock';
 import { nudgeOutbox } from '../workers/outbox';
-import { toResult, type ActionResult } from './result';
+import { noteInView, noteWrite, toResult, type ActionResult } from './result';
 
 /** The caller of an action; `unauthorized` when nobody is signed in. */
 export async function signedIn(): Promise<Principal> {
   const principal = await currentPrincipal();
   if (!principal) throw new DomainError('unauthorized');
+  noteInView(principal.entityIds);
   return principal;
 }
 
@@ -41,6 +42,7 @@ export async function signedIn(): Promise<Principal> {
 export async function signedInQuietly(): Promise<Principal> {
   const principal = await currentPrincipalQuietly();
   if (!principal) throw new DomainError('unauthorized');
+  noteInView(principal.entityIds);
   return principal;
 }
 
@@ -103,6 +105,7 @@ export async function testNow(): Promise<Date | undefined> {
  * which the command compares with those in view (`companyChanged()`).
  */
 export function commandOptions(meta: { client: ClientMeta }, sentWith?: unknown): ExecuteOptions {
+  noteWrite();
   const options: ExecuteOptions = { client: meta.client, onCommitted: nudgeOutbox };
   if (sentWith === undefined) return options;
   if (typeof sentWith === 'string') {

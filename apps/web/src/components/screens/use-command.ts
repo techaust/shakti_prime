@@ -11,7 +11,7 @@ import type {
 } from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
 import type { ActionResult, FieldProblem } from '../../actions/result';
-import { lookIfChanged, useOpenedFor } from './opened-for';
+import { lookIfChanged, useOpenedFor, useReadHere } from './opened-for';
 import { settle } from './settle';
 
 /** A failed answer as a form shows it: the catalogue key, the reference and the field. */
@@ -224,10 +224,11 @@ export function useCommand<T, I = unknown>(
 export function useQuery<T>(form?: string) {
   const [pending, startTransition] = useTransition();
   const [failed, setFailed] = useState<{ form: string | undefined; failure: CommandFailure }>();
+  const readHere = useReadHere();
   const load = useCallback(
     (read: () => Promise<ActionResult<T>>, onDone: (data: T) => void) => {
       startTransition(async () => {
-        const result = await settle(read);
+        const result = await readHere(read);
         if (result.ok) {
           setFailed(undefined);
           onDone(result.data);
@@ -249,7 +250,7 @@ export function useQuery<T>(form?: string) {
         }));
       });
     },
-    [form],
+    [form, readHere],
   );
   return { load, pending, failure: failed?.form === form ? failed?.failure : undefined };
 }

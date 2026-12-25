@@ -35,7 +35,7 @@ import { useSendFile } from '../files/send-file';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useAsRead } from '../screens/use-as-read';
 import { useCommaWords } from '../screens/use-comma-words';
-import { useCommand } from '../screens/use-command';
+import { useCommand, useSentWith } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { useStillShown } from '../screens/use-still-shown';
 import { FormPage } from '../shell/form-page';
@@ -144,6 +144,7 @@ export function ClaimEditor({
    * that spend, or the receipt or job it was refused for, has left the form meanwhile, the answer
    * stays as it is: it names nothing the form shows, so its sentence stands under the form.
    */
+  const sentWith = useSentWith();
   const sendNamed = async (
     claim: SentClaim,
     sent: ReturnType<typeof createExpenseClaim>,
@@ -175,7 +176,8 @@ export function ClaimEditor({
     if (answer.ok || answer.error !== 'expense_claim_lines_differ') return answer;
     setDraft((d) => ({ ...d, known: true }));
     setOffice(first);
-    return updateExpenseClaim({ ...claim, seen: { lines: first } });
+    // The first key is the new claim's, so this change takes one of its own.
+    return updateExpenseClaim({ ...claim, seen: { lines: first } }, sentWith());
   };
   // One for every step, so that what is said is always of the last press.
   const { run, pending, failure } = useCommand((press: Press, key?: unknown) => {

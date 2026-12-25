@@ -1,6 +1,16 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import type { ActionResult } from '../../actions/result';
+import { settle } from './settle';
 
 // What a page and its forms know of the company in view. In one file, as every page of the BOS carries
 // it: apart, each page's own code held a copy of its smallest parts.
@@ -27,6 +37,27 @@ export function CompaniesInViewProvider({
 export function useOpenedFor(): readonly number[] {
   const companies = useContext(CompaniesInView);
   return useState(companies)[0];
+}
+
+/**
+ * Reads for a list of the page: an answer read with other companies in view than the frame names is
+ * no answer for it, but the same as a refusal for the company, after which the tab looks. So a list
+ * never goes on with another company's rows, whichever way it reads on.
+ */
+export function useReadHere(): <T>(
+  read: () => Promise<ActionResult<T>>,
+) => Promise<ActionResult<T>> {
+  const inView = String(useContext(CompaniesInView));
+  const now = useRef(inView);
+  useEffect(() => {
+    now.current = inView;
+  }, [inView]);
+  return useCallback(async (read) => {
+    const result = await settle(read);
+    return result.ok && now.current !== '' && (result.inView ?? now.current) !== now.current
+      ? { ok: false, error: 'company_changed' }
+      : result;
+  }, []);
 }
 
 /** What a save that was refused for the company says to the page. */
@@ -63,8 +94,20 @@ export function InViewOnly({
   const [shown, setShown] = useState(same);
   if (same && !shown) setShown(true);
   useEffect(() => {
-    if (!same) lookAgain();
-  }, [same, companies]);
+    if (same) return undefined;
+    lookAgain();
+    if (shown) return undefined;
+    // What follows the other tabs comes after the page, and may not have come: with nothing of this
+    // page here yet, and nothing open over it, it is loaded again without.
+    const again = setInterval(() => {
+      if (navigator.onLine && document.querySelector('[role$="dialog"]') === null) {
+        window.location.reload();
+      }
+    }, 5_000);
+    return () => {
+      clearInterval(again);
+    };
+  }, [same, shown, companies]);
   return (
     <>
       {same ? null : (

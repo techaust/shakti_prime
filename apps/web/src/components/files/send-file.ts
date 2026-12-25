@@ -33,6 +33,8 @@ const RETRYABLE: ReadonlySet<string> = new Set([
   'conflict',
   'rate_limited',
   'file_upload_mismatch',
+  // Its company may be back in view by then ("Go on here").
+  'company_changed',
 ]);
 
 async function sha256Hex(file: Blob): Promise<string> {

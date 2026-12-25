@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useReducer, useRef } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { scopedListAfter, type ScopedList, type ScopedListStep } from './scoped-list';
-import { settle } from './settle';
+import { useReadHere } from './opened-for';
 import { leaveIfSignedOut } from './use-command';
 
 /**
@@ -21,6 +21,7 @@ export function useScopedList<S, T>(
     failure: undefined,
     ask: 0,
   });
+  const readHere = useReadHere();
   /** The scope last chosen and the number of its last read. */
   const asked = useRef({ scope, ask: 0 });
 
@@ -28,7 +29,7 @@ export function useScopedList<S, T>(
     const ask = asked.current.ask + 1;
     asked.current = { scope: next, ask };
     step({ type: 'ask', ask, scope: next, keep });
-    const result = await settle(() => read(next));
+    const result = await readHere(() => read(next));
     if (!result.ok) leaveIfSignedOut(result.error);
     step({ type: 'answer', ask, result });
   }

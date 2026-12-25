@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   AsReadChange,
   ChangedMeanwhile,
@@ -33,7 +34,12 @@ export interface FieldProblem {
  * way.
  */
 export type ActionResult<T> =
-  | { ok: true; data: T }
+  | {
+      ok: true;
+      data: T;
+      /** The companies in view as it was read, with commas; nothing for a write (`toResult()`). */
+      inView?: string;
+    }
   | {
       ok: false;
       error: ErrorKey;
@@ -175,10 +181,37 @@ export function actionFailure(
   };
 }
 
-/** Runs an action's body and answers its result: the data, or the failure as a catalogue key. */
+/** What an action's body found out for its answer. */
+interface Answering {
+  inView?: string;
+  writes?: boolean;
+}
+const answering = new AsyncLocalStorage<Answering>();
+
+/** Notes the companies the caller has in view, as `signedIn()` finds them. */
+export function noteInView(companies: readonly number[]): void {
+  const now = answering.getStore();
+  if (now !== undefined) now.inView = companies.join();
+}
+
+/** Notes that the action writes (`commandOptions()`): it says itself whose company it is for. */
+export function noteWrite(): void {
+  const now = answering.getStore();
+  if (now !== undefined) now.writes = true;
+}
+
+/**
+ * Runs an action's body and answers its result: the data, or the failure as a catalogue key. A read
+ * says which companies were in view, since another tab may have changed them: a list then does not
+ * go on with another company's rows (`useQuery()`, docs/07-security.md §3.1).
+ */
 export async function toResult<T>(action: string, run: () => Promise<T>): Promise<ActionResult<T>> {
   try {
-    return { ok: true, data: await run() };
+    const now: Answering = {};
+    const data = await answering.run(now, run);
+    return now.inView === undefined || now.writes === true
+      ? { ok: true, data }
+      : { ok: true, data, inView: now.inView };
   } catch (e) {
     return actionFailure(action, e);
   }
