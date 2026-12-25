@@ -1539,6 +1539,7 @@ const FIELD_KINDS = [
   ['poNotes', 'text'],
   ['poQuantities', 'itemQuantities'],
   ['poRatesChanged', 'itemQuantities'],
+  ['poRatesKept', 'yesNo'],
   ['sentVia', 'poSentVia'],
   ['closeReason', 'text'],
   ['grnNo', 'text'],

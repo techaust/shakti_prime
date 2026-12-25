@@ -217,6 +217,12 @@ export const RESTRICTED_DEFINERS = {
     checks: 'none of its own: called only inside FN5’s definers',
     answers: 'closed',
   },
+  'app.po_lines_replace(uuid,jsonb)': {
+    of: 'U2',
+    reads: ['po_line_rates'],
+    checks: 'procurement.po.write for the company, a person, a draft',
+    answers: 'nothing',
+  },
   'app.purchase_order_for_print(uuid,integer)': {
     of: 'U2',
     reads: ['po_line_rates'],

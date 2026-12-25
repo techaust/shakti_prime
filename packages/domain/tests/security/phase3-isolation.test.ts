@@ -773,6 +773,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   findVendorsNamed: (ctx) =>
     vendorQueries.findVendorsNamed(ctx, { name: `Sweep vendor ${w.f.tag}` }),
   getVendor: (ctx) => vendorQueries.getVendor(ctx, { vendorId: w.vendor }),
+  getItemVendorFacts: (ctx) =>
+    vendorQueries.getItemVendorFacts(ctx, { vendorId: w.vendor, itemId: ids.pump }),
   readQuoteComparison: (ctx) => vendorQueries.readQuoteComparison(ctx, { entityId: E }),
   // U2
   listPurchaseOrders: async (ctx) =>

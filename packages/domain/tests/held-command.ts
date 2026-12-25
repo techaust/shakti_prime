@@ -16,7 +16,12 @@ export interface HeldCommand<T> {
   pid: number;
   /** Lets the command commit, and answers once it has. */
   commit: () => Promise<T>;
+  /** Takes the command back, as when its server stops before it commits. */
+  rollBack: () => Promise<void>;
 }
+
+/** What ends a held transaction without its command having failed. */
+class TakenBack extends Error {}
 
 /** Runs the command and keeps its transaction open until `commit`. */
 export async function heldCommand<T>(
@@ -26,16 +31,16 @@ export async function heldCommand<T>(
   scope: RequestScope = {},
 ): Promise<HeldCommand<T>> {
   let held!: (pid: number) => void;
-  let release!: () => void;
+  let release!: (keep: boolean) => void;
   const isHeld = new Promise<number>((resolve) => (held = resolve));
-  const released = new Promise<void>((resolve) => (release = resolve));
+  const released = new Promise<boolean>((resolve) => (release = resolve));
   const done = withRequestContext(principal, scope, async (context) => {
     const answer = (await runCommand(command, { context, audit, outbox }, input)) as T;
     const [me] = (await context.tx.execute(sql`select pg_backend_pid() as pid`)) as unknown as {
       pid: number;
     }[];
     held(me?.pid ?? 0);
-    await released;
+    if (!(await released)) throw new TakenBack('taken back by the test');
     return answer;
   });
   const pid = await Promise.race([
@@ -47,8 +52,14 @@ export async function heldCommand<T>(
   return {
     pid,
     commit: () => {
-      release();
+      release(true);
       return done;
+    },
+    rollBack: async () => {
+      release(false);
+      await done.catch((error: unknown) => {
+        if (!(error instanceof TakenBack)) throw error;
+      });
     },
   };
 }
@@ -77,12 +88,14 @@ export async function waitUntilOneWaitsOn(pid: number, over?: AbortSignal): Prom
 /**
  * Runs `other` while the held command's transaction is open, commits the held one once the other
  * waits on it (or is over without waiting, as when nothing holds it back), and answers what each
- * came to: the other's refusal reason when it was refused.
+ * came to: the other's refusal reason when it was refused. `takenBack` ends the held one without a
+ * commit instead.
  */
 export async function meets<T, U>(
   held: HeldCommand<T>,
   other: () => Promise<U>,
-): Promise<{ held: T; waited: boolean; other: U | undefined; refused: unknown }> {
+  { takenBack = false }: { takenBack?: boolean } = {},
+): Promise<{ held: T | undefined; waited: boolean; other: U | undefined; refused: unknown }> {
   const running = other().then(
     (answer) => ({ other: answer as U | undefined, refused: undefined as unknown }),
     (error: unknown) => ({
@@ -92,7 +105,7 @@ export async function meets<T, U>(
   );
   const over = new AbortController();
   let waited = false;
-  let first: T;
+  let first: T | undefined;
   try {
     waited = await Promise.race([
       waitUntilOneWaitsOn(held.pid, over.signal).then(() => true),
@@ -100,7 +113,8 @@ export async function meets<T, U>(
     ]);
   } finally {
     over.abort();
-    first = await held.commit();
+    if (takenBack) await held.rollBack();
+    else first = await held.commit();
   }
   return { held: first, waited, ...(await running) };
 }

@@ -1,6 +1,7 @@
 import {
   DomainError,
   hasGrant,
+  type ItemVendorAsRead,
   type ItemVendorDto,
   type Principal,
   type VendorAddress,
@@ -188,7 +189,7 @@ export async function readContacts(tx: RequestTx, vendorId: string): Promise<Ven
 }
 
 /** The vendor an item is bought from first, archived or not; null where none is marked. */
-export async function readPreferredVendor(
+async function readPreferredVendor(
   tx: RequestTx,
   itemId: string,
 ): Promise<{ id: string; name: string } | null> {
@@ -201,6 +202,25 @@ export async function readPreferredVendor(
     .where(and(eq(iv.itemId, itemId), eq(iv.isPreferred, true)))
     .limit(1);
   return vendor ?? null;
+}
+
+/** What a vendor is to an item, and who the item's preferred vendor is, as they stand now. */
+export async function readItemVendorFacts(
+  tx: RequestTx,
+  { vendorId, itemId }: { vendorId: string; itemId: string },
+): Promise<ItemVendorAsRead> {
+  const iv = schema.itemVendors;
+  const [link] = await tx
+    .select({ vendorItemCode: iv.vendorItemCode, isPreferred: iv.isPreferred })
+    .from(iv)
+    .where(and(eq(iv.vendorId, vendorId), eq(iv.itemId, itemId)))
+    .limit(1);
+  return {
+    supplies: link !== undefined,
+    vendorItemCode: link?.vendorItemCode ?? null,
+    isPreferred: link?.isPreferred ?? false,
+    preferredVendor: await readPreferredVendor(tx, itemId),
+  };
 }
 
 /** The items a vendor supplies, by name; or one link when `itemId` is given. */

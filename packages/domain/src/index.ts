@@ -442,6 +442,7 @@ export type {
 export {
   findVendorsNamed,
   readQuoteComparison,
+  getItemVendorFacts,
   getVendor,
   listVendors,
 } from './queries/procurement/vendor-queries';

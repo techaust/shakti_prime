@@ -334,6 +334,10 @@ export type FindVendorsNamedInput = z.input<typeof FindVendorsNamedInput>;
 export const VendorsNamedDto = z.object({ vendors: z.array(VendorNamesakeDto) }).strict();
 export type VendorsNamedDto = z.infer<typeof VendorsNamedDto>;
 
+/** What a vendor is to an item now, asked when the form that links the two is given the item. */
+export const GetItemVendorFactsInput = z.object({ vendorId: IdSchema, itemId: IdSchema }).strict();
+export type GetItemVendorFactsInput = z.infer<typeof GetItemVendorFactsInput>;
+
 export const GetVendorInput = z.object({ vendorId: IdSchema }).strict();
 export type GetVendorInput = z.infer<typeof GetVendorInput>;
 

@@ -9,6 +9,7 @@ import {
   UpdateVendorInput,
   WithdrawVendorQuoteInput,
   type CompareQuotesDto,
+  type ItemVendorAsRead,
   type ItemVendorSetDto,
   type VendorContactsDto,
   type VendorDto,
@@ -24,6 +25,7 @@ import {
   createVendor as createVendorCommand,
   executeCommand,
   executeQuery,
+  getItemVendorFacts as getItemVendorFactsQuery,
   getVendor as getVendorQuery,
   findVendorsNamed as findVendorsNamedQuery,
   listVendors as listVendorsQuery,
@@ -193,6 +195,22 @@ export async function findVendorsNamed(rawInput: unknown): Promise<ActionResult<
       { requestId },
       (context) => findVendorsNamedQuery(context, rawInput),
       { name: 'findVendorsNamed' },
+    );
+  });
+}
+
+/** What a vendor is to an item now, and who the item's preferred vendor is, for the form. */
+export async function getItemVendorFacts(
+  rawInput: unknown,
+): Promise<ActionResult<ItemVendorAsRead>> {
+  return toResult('getItemVendorFacts', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => getItemVendorFactsQuery(context, rawInput),
+      { name: 'getItemVendorFacts' },
     );
   });
 }

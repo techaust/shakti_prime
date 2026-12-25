@@ -328,6 +328,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/procurement.ts': [
         'compareQuotes readQuoteComparison',
         'findVendorsNamed findVendorsNamed',
+        'getItemVendorFacts getItemVendorFacts',
         'getVendor getVendor',
         'listVendors listVendors',
       ],

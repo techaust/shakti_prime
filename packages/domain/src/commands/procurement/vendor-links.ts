@@ -18,7 +18,7 @@ import { defineCommand } from '../../command/define-command';
 import {
   readContacts,
   readItemLinks,
-  readPreferredVendor,
+  readItemVendorFacts,
 } from '../../queries/procurement/vendor-read';
 import { eventEntity } from '../catalogue/shared';
 import { lockVendor } from './vendors';
@@ -165,12 +165,7 @@ export const setItemVendor = defineCommand({
     const existing = links.find((link) => link.vendorId === input.vendorId);
     await assertAsRead(ctx, {
       seen: input.seen,
-      now: {
-        supplies: existing !== undefined,
-        vendorItemCode: existing?.vendorItemCode ?? null,
-        isPreferred: existing?.isPreferred ?? false,
-        preferredVendor: await readPreferredVendor(ctx.tx, input.itemId),
-      },
+      now: await readItemVendorFacts(ctx.tx, input),
       // Only a press that takes the mark is held to who has it.
       dto: input.isPreferred ? ItemVendorAsRead : ItemLinkAsRead,
       by: linkChangedBy(links, existing, input),

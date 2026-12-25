@@ -4,7 +4,9 @@ import {
   CompareQuotesInput,
   DomainError,
   FindVendorsNamedInput,
+  GetItemVendorFactsInput,
   GetVendorInput,
+  ItemVendorAsRead,
   ListVendorsInput,
   VendorListPageDto,
   VendorSheetDto,
@@ -24,6 +26,7 @@ import {
   assertRateReader,
   assertVendorReader,
   quoteDay,
+  readItemVendorFacts,
   readQuotes,
   readsRates,
   readVendorSheet,
@@ -120,6 +123,19 @@ export async function getVendor(
   if (!readsRates(ctx.principal)) return VendorSheetDto.parse(sheet);
   const quotes = await readQuotes(ctx.tx, ctx.principal, now, { vendorId: input.vendorId });
   return VendorSheetWithQuotesDto.parse({ ...sheet, quotes });
+}
+
+/**
+ * What a vendor is to one item, and the item's preferred vendor whoever it is: what the form that
+ * links the two shows, and sends with its press (`procurement.item_vendor.set`). No rate.
+ */
+export async function getItemVendorFacts(
+  ctx: QueryContext,
+  rawInput: unknown,
+): Promise<ItemVendorAsRead> {
+  assertVendorReader(ctx.principal);
+  const input = parseQueryInput(GetItemVendorFactsInput, rawInput, 'procurement.item_vendors.get');
+  return ItemVendorAsRead.strict().parse(await readItemVendorFacts(ctx.tx, input));
 }
 
 /** A rate of four decimals as a whole number of ten-thousandths, compared without floats. */

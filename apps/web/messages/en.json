@@ -5026,6 +5026,7 @@
       "poNotes": "Order notes",
       "poQuantities": "Quantities changed",
       "poRatesChanged": "Items whose rate changed",
+      "poRatesKept": "Rates kept as they were",
       "sentVia": "Sent by",
       "closeReason": "Why it was closed",
       "grnNo": "Receipt number",
