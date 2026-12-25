@@ -3,9 +3,6 @@ import type { ContrastPreference, Theme } from '@shakti/contracts';
 /** Mirror of the profile's theme for server rendering (docs/08-design-system.md §7). */
 export const THEME_COOKIE = 'theme';
 
-/** next-themes keeps the active choice in localStorage under this key. */
-export const THEME_STORAGE_KEY = 'theme';
-
 const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
 
 /**

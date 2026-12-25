@@ -4,8 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { HISTORY_MOVE } from './history-first';
 import type { LeaveQuestion } from './leave-question';
-import { leavesFor } from './leaving';
-import { useNoSignal } from './no-signal';
+import { leavesFor, noSignal } from './leaving';
 import { askBeforeLeaving, unsavedParts, type UnsavedPart } from './unsaved';
 
 /** The part of the browser's Navigation API this uses; an older browser has no `navigation`. */
@@ -33,7 +32,6 @@ export function useLeaveGuard(unsaved: boolean): {
   question: ReactNode;
 } {
   const router = useRouter();
-  const noSignal = useNoSignal();
   const [leaving, setLeaving] = useState<(() => void) | undefined>();
   const [Question, setQuestion] = useState<typeof LeaveQuestion | undefined>();
 
@@ -119,7 +117,7 @@ export function useLeaveGuard(unsaved: boolean): {
       unsavedParts.delete(part);
       setLeaving(undefined);
     };
-  }, [unsaved, router, noSignal]);
+  }, [unsaved, router]);
 
   return {
     ask: (then) => {

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { currentSession } from '../../auth/current-principal';
-import { InViewOnly } from '../screens/in-view-only';
+import { InViewOnly } from '../screens/opened-for';
 
 /**
  * Says which companies a page was drawn for, so that the frame never shows it under the name of

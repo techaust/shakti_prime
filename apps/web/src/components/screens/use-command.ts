@@ -9,8 +9,7 @@ import type {
 } from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
 import type { ActionResult } from '../../actions/result';
-import { lookIfChanged } from './company-look';
-import { useOpenedFor } from './opened-for';
+import { lookIfChanged, useOpenedFor } from './opened-for';
 import { settle } from './settle';
 
 /** A failed answer as a form shows it: the catalogue key, the reference and the field. */

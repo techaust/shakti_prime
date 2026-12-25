@@ -82,7 +82,7 @@ function happens(type: string, target: EventTarget = goOnHere, key?: string): bo
 }
 
 const { mountHook } = await import('../screens/mount-hook');
-const { lookAgain, pageOfOthers } = await import('../screens/company-look');
+const { lookAgain, pageOfOthers } = await import('../screens/opened-for');
 const { chooseHere } = await import('../screens/company-tabs');
 const { keepTab } = await import('../screens/work-in-hand');
 const { PAUSE_MS } = await import('../screens/pause');

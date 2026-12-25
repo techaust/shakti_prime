@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { leftFields, watchFields } from './typed-fields';
+import { watchFields } from './typed-fields';
 import { unsavedParts } from './unsaved';
 import { keepTab, workInHand } from './work-in-hand';
 
@@ -71,7 +71,8 @@ describe('what a tab holds that would be lost', () => {
     type(field, 'As it was');
     expect(workInHand()).toBe(false);
     type(field, 'Something else');
-    leftFields();
+    stop();
+    stop = watchFields();
     expect(workInHand()).toBe(false);
   });
 

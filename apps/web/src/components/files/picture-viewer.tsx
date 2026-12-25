@@ -10,7 +10,7 @@ import {
   type ComponentType,
 } from 'react';
 import { openFile } from '../../actions/files';
-import { signInAfter } from '../screens/sign-in-after';
+import { leaveIfSignedOut } from '../screens/use-command';
 import { createPicture, viewOf, type SignFile, type ViewedFile } from './picture';
 import type { PictureDialog } from './picture-dialog';
 import { PictureFrame, PictureSteps, TOUCH } from './picture-frame';
@@ -33,12 +33,6 @@ export interface PictureViewerProps {
 }
 
 const loadDialog = () => import('./picture-dialog').then((m) => m.PictureDialog);
-
-/** Leaves for sign-in when the answer says the person's sign-in has ended, as `useQuery` does. */
-function leaveIfSignedOut(error: string): void {
-  const to = signInAfter(error, window.location.pathname);
-  if (to !== undefined) window.location.assign(to);
-}
 
 /** `createPicture` for the file with this id, signed when it is shown and forgotten when it goes. */
 export function usePicture(id: string | undefined, sign: SignFile) {

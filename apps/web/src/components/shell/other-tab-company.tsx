@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { AfterPage } from '../screens/after-page';
 import type { InView } from '../screens/company-tabs';
-import { leftFields, watchFields } from '../screens/typed-fields';
+import { watchFields } from '../screens/typed-fields';
 import type { CompanyOption } from './menu-triggers';
 
 const loadQuestion = () => import('./other-tab-question').then((m) => m.OtherTabQuestion);
@@ -32,8 +32,8 @@ export function OtherTabCompany({
 
 function Follow({ companies, shown }: { companies: readonly CompanyOption[]; shown: InView }) {
   const pathname = usePathname();
-  useEffect(() => watchFields(), []);
-  useEffect(() => leftFields, [pathname]);
+  // Another page is another set of fields.
+  useEffect(() => watchFields(), [pathname]);
 
   return <AfterPage load={loadQuestion} companies={companies} shown={shown} />;
 }

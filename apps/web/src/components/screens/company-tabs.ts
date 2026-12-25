@@ -1,4 +1,4 @@
-import { COMPANY_LOOK } from './company-look';
+import { COMPANY_LOOK } from './opened-for';
 
 /**
  * What the tabs of one browser tell each other about the company in view, which is a cookie they

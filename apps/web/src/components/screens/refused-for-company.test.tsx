@@ -10,8 +10,7 @@ import { useSendFile } from '../files/send-file';
 import { useOwnPresences } from '../shell/own-presences';
 import type { VoiceRoom } from '../voice/room';
 import { VoiceScreen } from '../voice/voice-screen';
-import { COMPANY_LOOK } from './company-look';
-import { CompaniesInViewProvider } from './opened-for';
+import { CompaniesInViewProvider, COMPANY_LOOK } from './opened-for';
 import { workInHand } from './work-in-hand';
 
 // What a screen sends without `useCommand()`, in a tab that did not hear of the company chosen in

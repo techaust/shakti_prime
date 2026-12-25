@@ -1,3 +1,16 @@
+/** Said to the page when something that opens another one found no signal (`NoSignalGuard`). */
+export const NO_SIGNAL = 'shakti:no-signal';
+
+/**
+ * Whether there is no signal to go anywhere with, which the page then says. For what opens a page
+ * by itself: the search box, and the guard of unsaved work after Leave.
+ */
+export function noSignal(): boolean {
+  if (window.navigator.onLine) return false;
+  window.dispatchEvent(new Event(NO_SIGNAL));
+  return true;
+}
+
 /** The part of a click this reads. */
 export type LinkClick = Pick<
   MouseEvent,

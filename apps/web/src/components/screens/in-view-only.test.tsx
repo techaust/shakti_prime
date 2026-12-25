@@ -1,10 +1,8 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { drawnForOthers } from './company-look';
-import { InViewOnly } from './in-view-only';
+import { CompaniesInViewProvider, drawnForOthers, InViewOnly } from './opened-for';
 import { mountHook } from './mount-hook';
-import { CompaniesInViewProvider } from './opened-for';
 
 afterEach(() => {
   vi.unstubAllGlobals();

@@ -32,7 +32,7 @@ import {
   type PaletteSection,
   type SearchReach,
 } from '../../screens/palette';
-import { useNoSignal } from '../screens/no-signal';
+import { noSignal } from '../screens/leaving';
 import { leavePage } from './leave-page';
 import { MenuIcon } from './menu-icon';
 import type { ShellNavEntry } from './nav-entry';
@@ -124,7 +124,6 @@ export function ShellPalette({
   const t = useTranslations('shell');
   const navLabel = useTranslations('nav');
   const router = useRouter();
-  const noSignal = useNoSignal();
   const [query, setQuery] = useState('');
   const [answer, setAnswer] = useState<Answer | undefined>();
 

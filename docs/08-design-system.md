@@ -289,7 +289,7 @@ The people who use Shakti Prime are tele-callers, store staff, engineers in the 
 | Credit block | "This order is on hold. Shree Traders has ₹1,20,000 overdue for more than 30 days. An Executive can release it." |
 | Empty queue | "No calls due right now. New leads appear here as they come in." |
 | Dispatch gate | "Enter the e-way bill number before this dispatch can leave the godown." |
-| A link pressed with no signal, or a place chosen in the search box (the page stays, `NoSignalGuard`, `useNoSignal()`) | "You have no signal. This page stays as it is. Press the link again once you are back online." |
+| A link pressed with no signal, or a place chosen in the search box (the page stays, `NoSignalGuard`, `noSignal()`) | "You have no signal. This page stays as it is. Press the link again once you are back online." |
 | Company changed in another tab, with work in hand | "Another tab now shows Shakti Motor Pumps. This tab still shows Shakti Supreme, and something in it is not saved or not finished. Go on here, and your other tabs come back to Shakti Supreme too. If you change this tab, what is not saved is lost." |
 | Field app offline | "You're offline. Your work is saved on this phone and will reach the office when you're back online." |
 | WhatsApp visit confirmation | "Ramesh ji, engineer Suresh will visit on 14-10-2026 at 10 AM for your solar pump. Reply here if you need a different time." |

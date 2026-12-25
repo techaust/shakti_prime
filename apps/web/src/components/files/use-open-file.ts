@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { openFile } from '../../actions/files';
 import type { ActionResult } from '../../actions/result';
-import { lookIfChanged } from '../screens/company-look';
+import { lookIfChanged } from '../screens/opened-for';
 import { settle } from '../screens/settle';
 import { useSentWith, type CommandFailure } from '../screens/use-command';
 

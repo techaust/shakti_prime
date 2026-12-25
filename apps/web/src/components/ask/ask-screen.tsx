@@ -20,9 +20,8 @@ import { askedConversation, askHref } from '../../screens/ask';
 import { formatDateTime } from '../../screens/format';
 import { askQuestion, QUESTION_MAX, type AskAnswer } from './ask-question';
 import { AskTurn } from './ask-turn';
-import { lookIfChanged } from '../screens/company-look';
+import { lookIfChanged, useOpenedFor } from '../screens/opened-for';
 import { FailureMessage } from '../screens/failure';
-import { useOpenedFor } from '../screens/opened-for';
 import {
   leaveIfSignedOut,
   useCommand,

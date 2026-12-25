@@ -36,7 +36,7 @@ import { DOCUMENT_KINDS, SENSITIVE_DOCUMENT_KINDS } from '../../screens/document
 import { formatDateTime } from '../../screens/format';
 import { documentQueueHref } from '../../screens/projects';
 import { useDocumentNames } from './document-names';
-import { lookIfChanged } from '../screens/company-look';
+import { lookIfChanged } from '../screens/opened-for';
 import { settle } from '../screens/settle';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
