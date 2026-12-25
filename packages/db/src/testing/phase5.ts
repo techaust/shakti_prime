@@ -1646,6 +1646,12 @@ export const PHASE5_PAGES: Readonly<Record<string, Phase5Page>> = {
     nav: 'reconciliation',
     requires: [g('finance.recon.write', 'entity')],
   },
+  'finance/reconciliation/[voucherId]/left-over': {
+    slice: 'TC3',
+    nav: 'reconciliation',
+    requires: [g('finance.recon.write', 'entity')],
+    // The page answers "not found" without the right to payments as well.
+  },
   'settings/payment-terms': {
     slice: 'FN1',
     nav: 'settings-payment-terms',
