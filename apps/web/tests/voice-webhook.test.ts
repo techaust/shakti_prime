@@ -155,12 +155,11 @@ describe('the livekit handler', () => {
     });
   });
 
-  it('records nothing for another event, a room of no session or an unreadable report', async () => {
+  it('records nothing for another event, a room of no talk or an unreadable report', async () => {
     const grant = await start(false);
     for (const e of [
       event(grant.sessionId, 'room_started', seconds(grant.startedAt)),
       event('not-a-session', 'room_finished', seconds(grant.startedAt)),
-      event(newId(), 'room_finished', seconds(grant.startedAt)),
       event(grant.sessionId, 'participant_left', seconds(grant.startedAt), {
         ...report({}),
         metadata: 'not json',
@@ -169,6 +168,14 @@ describe('the livekit handler', () => {
       expect(await handleLiveKit(e, { requestId: newId() })).toEqual({ entityId: null });
     }
     expect(await sessionRow(grant.sessionId)).toMatchObject({ ended_at: null, cost_paise: 0 });
+  });
+
+  it('says of a talk that is not here that it is not one of ours', async () => {
+    const strange = event(newId(), 'room_finished', seconds(new Date().toISOString()));
+    expect(await handleLiveKit(strange, { requestId: newId() })).toEqual({
+      entityId: null,
+      code: 'voice_session_unknown',
+    });
   });
 
   it('runs from a stored delivery through the webhook worker, once', async () => {

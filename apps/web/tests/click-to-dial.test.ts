@@ -248,9 +248,11 @@ describe('the exotel_status handler', () => {
     const context = { requestId: newId() };
     expect(await handle(report(newId(), `x${newId().replaceAll('-', '')}`), context)).toEqual({
       entityId: null,
+      code: 'call_report_unmatched',
     });
     expect(await handle(report(call.id, `other${newId().replaceAll('-', '')}`), context)).toEqual({
       entityId: null,
+      code: 'call_report_unmatched',
     });
     expect(await stored(call.id)).toMatchObject({ status: 'ringing' });
   });

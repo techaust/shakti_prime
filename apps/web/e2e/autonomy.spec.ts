@@ -26,7 +26,9 @@ test.describe('as an Executive', () => {
     await page.goto(ASSISTANTS);
     await showCompany(page, AUTONOMY.company.name);
     await expect(
-      page.getByText(`${AUTONOMY.agent} may now do this on its own: ${AUTONOMY.action}`),
+      page.getByText(
+        `${AUTONOMY.agent} may now do this on its own at ${AUTONOMY.company.name}: ${AUTONOMY.action}`,
+      ),
     ).toBeVisible();
     await openAssistant(page, AUTONOMY.company.name, AUTONOMY.agent);
     const facts = workLine(page, AUTONOMY.action);

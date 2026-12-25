@@ -127,7 +127,7 @@ describe('the webhook routes on real Postgres', () => {
       // Every provider has a handler: the lead forms'
       // handlers (I1) set a delivery for a form no company has connected aside, never guessed;
       // Exotel's status has T3's, which finds no call of ours for the fixture's reference and
-      // records nothing; the WhatsApp handler (W1) finds no company for the signed fixture's
+      // records nothing, with its code; the WhatsApp handler (W1) finds no company for the signed fixture's
       // number and records nothing, with its code; Exotel's inbound handler (T4) finds no company
       // line with the fixture's number and records nothing, with its code; LiveKit's (V2) records
       // nothing for an event that is not a session's end or the voice worker's report.
@@ -138,11 +138,13 @@ describe('the webhook routes on real Postgres', () => {
               processed: true,
               attempts: 1,
               error_code:
-                d.provider === 'exotel_status' || d.provider === 'livekit'
+                d.provider === 'livekit'
                   ? null
-                  : d.provider === 'meta_whatsapp'
-                    ? 'whatsapp_number_unknown'
-                    : 'call_number_unknown',
+                  : d.provider === 'exotel_status'
+                    ? 'call_report_unmatched'
+                    : d.provider === 'meta_whatsapp'
+                      ? 'whatsapp_number_unknown'
+                      : 'call_number_unknown',
             },
       );
       // Processing it again changes nothing.
