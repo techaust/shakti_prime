@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { OpenedFor } from '../../opened-for';
-import { showPage } from './this-page';
+import { coverPage, personChanged, showPage } from './this-page';
 
 const PageOf = createContext<OpenedFor | undefined>(undefined);
 
@@ -33,9 +33,14 @@ export function PageOfProvider({
   useLayoutEffect(() => {
     showPage({ person: mine, companies });
   }, [mine, companies]);
+  // The server drew the frame for somebody else, around what the first person has here.
+  useLayoutEffect(() => {
+    if (person !== mine) personChanged();
+  }, [person, mine]);
   useLayoutEffect(
     () => () => {
       showPage(undefined);
+      coverPage(false);
     },
     [],
   );

@@ -52,3 +52,10 @@ export type SentWith = z.infer<typeof SentWithSchema>;
 /** The company in view: one of them, or null for every company the person works in. */
 export const CompanyInViewDto = z.object({ company: EntityIdSchema.nullable() }).strict();
 export type CompanyInViewDto = z.infer<typeof CompanyInViewDto>;
+
+/**
+ * Who is signed in on the browser now, for a page that was drawn for somebody else: the name and
+ * nothing more of theirs, and when the server said so, in milliseconds.
+ */
+export const SignedInNowDto = z.object({ name: z.string(), at: z.number().int() }).strict();
+export type SignedInNowDto = z.infer<typeof SignedInNowDto>;

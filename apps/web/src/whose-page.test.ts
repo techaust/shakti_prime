@@ -172,6 +172,7 @@ describe('what a screen reads by an action', () => {
     'components/shell/profile-menu.tsx: signOut': 'signing out',
     'components/shell/use-company-switch.ts: switchEntity':
       'its answer is a word, and tells the frame',
+    'components/shell/use-other-person.ts: signedInNow': 'asks who it is, to say it on the cover',
     'components/tally/tally-connectors-screen.tsx: retireTallyConnectorKey':
       "sent by the question's useCommand()",
     'components/tally/tally-connectors-screen.tsx: revokeTallyConnector':
@@ -221,6 +222,7 @@ describe('what a screen reads by an action', () => {
 describe('what goes by the browser’s sign-in without an action', () => {
   /** Every place that asks who is signed in on the browser, and how it holds a page to its person. */
   const ASKS: Record<string, string> = {
+    'actions/signed-in.ts': 'the name of whoever is signed in, for the cover',
     'actions/support.ts': 'signedIn(): the actions, above',
     'actions/admin.ts': 'the id of the sign-in in use, beside signedIn()',
     'actions/auth.ts': 'signing in; a new password and the company switch call assertOwnForm()',

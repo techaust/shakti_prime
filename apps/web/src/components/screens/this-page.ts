@@ -22,10 +22,22 @@ export const personOfPage = (): string => page?.person ?? '';
 export const isForAnother = (person: string | undefined): boolean =>
   person !== undefined && page !== undefined && person !== page.person;
 
-/** What an answer for another person says to the frame (`shell/other-person.tsx`). */
+/** What says to the frame that somebody else has signed in (`shell/use-other-person.ts`). */
 export const PERSON_LOOK = 'shakti:person-look';
 
-/** Tells the frame that somebody else has signed in on this browser. */
+/** On the root while the page is covered: `globals.css` then shows nothing of it, on paper too. */
+const COVERED = 'data-covered';
+export const isCovered = (): boolean => document.documentElement.hasAttribute(COVERED);
+export function coverPage(covered: boolean): void {
+  document.documentElement.toggleAttribute(COVERED, covered);
+}
+
+/**
+ * Somebody else has signed in on this browser: the page is covered at once, before anything is
+ * asked or fetched, and the frame is told, which says who it is (`shell/other-person.tsx`). Where
+ * its code is still on the way it finds the page covered.
+ */
 export function personChanged(): void {
+  coverPage(true);
   window.dispatchEvent(new Event(PERSON_LOOK));
 }
