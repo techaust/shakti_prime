@@ -572,6 +572,14 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 3. A source that opens its leads comes after `feat/vs-customers` has merged: a line in the report of what is left to build.
 4. `pnpm test:security` whole on a fresh database, the unit tests, the build with `js-budget`, this slice's journeys, and `report: vs-insight ready`, scored again: none under 9. The lead reads the difference; no further review.
 
+### 25-12-2026, 18:06, the lead: the last stretch moves to seat 5
+
+Seat 17 has purchasing's join in hand, and this lane has been quiet for two hours. **Seat 17: if your agent of this lane is still there, push what it has and end it.** Seat 5 goes on from `4dc424207` or what stands then; the mends N1 to N5 are built.
+
+1. Take `origin/join/two` in once more, by one merge commit (`d883ece27` or later: Stock, HR's people, visits, the assistants, the commas). Seven files clash: `targets-screen.tsx` is gone here (what `join/two` changed in it, the comma's words of a target, goes onto the new page of targets); `shell/page.tsx` (this slice's wrapping of the header with what is new there); the page list, the help and Home's Inventory journey.
+2. The kit's grid with its sides: look at the pages that came since (Stock, dispatch, HR's lists, the inbox, visits) at 400 and 320 px and with large text; none may be worse than before.
+3. The suites on a fresh database of your slot, the build with `js-budget` (no limit raised), this slice's journeys, and the scores: none under 9. `report: vs-insight ready`. The lead reads the difference; no further review.
+
 ## Review
 
 ### 24-12-2026, seat 7 (lane 996, Opus 5.6 at high): the review
