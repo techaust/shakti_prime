@@ -214,16 +214,22 @@ describe('a clash in words', () => {
       { ...slot, conflicts: [clash()] },
       { ...slot, id: OTHER, customerName: 'Suresh Jat', village: null, conflicts: [TRAVEL] },
     ];
-    const html = render(<ClashBand entityId={1} visits={visits} names={names} week={false} />);
+    const html = render(<ClashBand entityId={1} visits={visits} names={names} day={DAY} />);
     expect(html).toContain('2 visits clash with another booking');
     expect(html).toContain('Kamla Devi, Sikar, at 10:30.');
     expect(html).not.toContain('Suresh Jat');
     expect(html).toContain('Show the next');
     expect(html).toContain(`href="/projects/schedule/1/${slot.id}"`);
-    const one = read(<ClashBand entityId={1} visits={visits.slice(0, 1)} names={names} week />);
+    const one = read(
+      <ClashBand entityId={1} visits={visits.slice(0, 1)} names={names} day={undefined} />,
+    );
     expect(one).toContain('Kamla Devi, Sikar, on 02-12-2026 at 10:30.');
     expect(one).not.toContain('Show the next');
-    expect(render(<ClashBand entityId={1} visits={[]} names={names} week />)).toBe('');
+    // One that began the evening before the day shown says so.
+    const night = visits.slice(0, 1);
+    const after = <ClashBand entityId={1} visits={night} names={names} day="2026-12-03" />;
+    expect(read(after)).toContain('Kamla Devi, Sikar, on 02-12-2026 at 10:30.');
+    expect(render(<ClashBand entityId={1} visits={[]} names={names} day={undefined} />)).toBe('');
   });
 });
 
@@ -270,9 +276,9 @@ describe('the day by the hour', () => {
     const words = read(dayOf({ busy }));
     expect(words).toMatch(/Busy in another company 10:00 to 13:00/);
     // The head of her column no longer says that she has no visit.
-    expect(render(dayOf({ busy }))).toContain('aria-label="Asha, No visit"');
+    expect(render(dayOf({ busy }))).toContain('aria-label="Asha, Busy in another company"');
     expect(read(dayOf({ busy, slots: [] })).split('Busy in another company')).toHaveLength(3);
-    expect(read(weekOf({ busy }))).toContain('Busy in another company');
+    expect(read(weekOf({ busy }))).toContain('Busy in another company, 10:00 to 13:00');
     expect(read(agendaOf({ busy }))).toContain('Asha is busy in another company, 10:00 to 13:00.');
   });
 
@@ -282,7 +288,7 @@ describe('the day by the hour', () => {
       { ...slot, ...half },
       { ...slot, ...half, id: OTHER, customerName: 'Ramkishore Meena' },
     ];
-    expect(read(dayOf({ slots: two }))).toContain('13:30 Ramkishore Meena');
+    expect(read(dayOf({ slots: two }))).toMatch(/13:30 Ramkishore Meena .* 13:30 to 14:00/);
     expect(render(dayOf({ slots: two }))).toContain(
       'title="Ramkishore Meena, Sikar, 13:30 to 14:00"',
     );
@@ -609,6 +615,13 @@ describe('one visit', () => {
     expect(
       read(band(visit({ cancelReason: 'The customer is away' }, { state: 'cancelled' }))),
     ).toContain('This visit is cancelled The customer is away');
+    // Whoever was to go has left: another hour would not mend it, another person does.
+    const left = [clash({ kind: 'cannot_go', slotId: null, projectNo: null })];
+    const gone = read(band(visit({}, { state: 'confirmed', conflicts: left }), true));
+    expect(gone).toContain('Somebody else has to go on this visit');
+    expect(gone).toContain('Choose who goes');
+    const both = read(band(visit({}, { state: 'confirmed', conflicts: [...left, clash()] }), true));
+    expect(both).toContain('This visit clashes with another booking');
     expect(read(band(visit({ projectState: 'on_hold' })))).toContain('is on hold');
     expect(read(band(visit({ projectState: 'completed' })))).toContain('has ended');
   });
@@ -680,7 +693,7 @@ describe('one visit', () => {
       <DayList entityId={1} read={visit({ day: day as unknown as ScheduleVisitDto['day'] })} />,
     );
     expect(words).toMatch(
-      /08:30 Busy with another visit 08:30 to 09:30 10:30 This visit 10:30 to 11:30 13:00 Suresh Jat, Chomu/,
+      /08:30 Busy in another company 08:30 to 09:30 10:30 This visit 10:30 to 11:30 13:00 Suresh Jat, Chomu/,
     );
   });
 });

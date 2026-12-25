@@ -1,7 +1,7 @@
 'use client';
 
 import type { BoardSlotDto, ScheduleBoardDto } from '@shakti/contracts';
-import { Skeleton } from '@shakti/ui';
+import { cn, Skeleton } from '@shakti/ui';
 import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
@@ -119,30 +119,35 @@ function Busy({
   return (
     <ul className="flex flex-col gap-2">
       {holiday === undefined ? null : <li>{words('holiday', { name: holiday.name })}</li>}
-      {away.map((one) => (
-        <li key={one.id}>
-          {whose(one.personId)}
-          {awayWords.inDay(one, day)}
-        </li>
-      ))}
-      {busy.map((one) => (
-        <li key={`${one.personId}:${one.startsAt}`} className="flex min-w-0 flex-col">
-          <span>
-            {whose(one.personId)}
-            {words('elsewhere')}
-          </span>
-          <span className="text-text-muted text-body-dense tabular-nums">{timesOf(one).times}</span>
-        </li>
-      ))}
-      {visits.map((visit) => {
-        const words = wordsOf(visit);
-        return (
-          <li key={visit.id} className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
-            <span className="font-medium">{words.name}</span>
-            <span className="text-text-muted text-body-dense tabular-nums">{words.times}</span>
+      {[
+        ...away.map((one) => ({
+          at: one.startsAt,
+          key: one.id,
+          line: `${whose(one.personId)}${awayWords.inDay(one, day)}`,
+          times: undefined,
+        })),
+        ...busy.map((one) => ({
+          at: one.startsAt,
+          key: `${one.personId}:${one.startsAt}`,
+          line: `${whose(one.personId)}${words('elsewhere')}`,
+          times: timesOf(one).times,
+        })),
+        ...visits.map((visit) => ({
+          at: visit.startsAt,
+          key: visit.id,
+          line: wordsOf(visit).name,
+          times: wordsOf(visit).times,
+        })),
+      ]
+        .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+        .map(({ key, line, times }) => (
+          <li key={key} className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
+            <span className={cn(times !== undefined && 'font-medium')}>{line}</span>
+            {times === undefined ? null : (
+              <span className="text-text-muted text-body-dense tabular-nums">{times}</span>
+            )}
           </li>
-        );
-      })}
+        ))}
     </ul>
   );
 }

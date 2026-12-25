@@ -224,7 +224,7 @@ export function VisitForm({
 
   /** Whether nobody new can be given to them: the visit's own person who left, or its old crew. */
   const goneOf = (chosenWho: string) =>
-    (chosenWho.startsWith('c:') ? assignees.crews : assignees.engineers).some(
+    (chosenWho.startsWith('c:') ? assignees.crews : assignees.engineers).find(
       (one) => one.id === chosenWho.slice(2) && one.gone !== undefined,
     );
 
@@ -235,7 +235,7 @@ export function VisitForm({
       return { engineerId, crewId: null, startsAt, endsAt };
     }
     const typed: VisitPlan = values;
-    const chosenGone = goneOf(typed.who);
+    const chosenGone = goneOf(typed.who) !== undefined;
     const lacks = other ? (planProblem(typed) ?? (chosenGone ? 'gone' : undefined)) : 'pick';
     setWrong(lacks);
     if (lacks === undefined) return visitOf(typed);
@@ -350,7 +350,8 @@ export function VisitForm({
     })),
     { value: OTHER, label: t('anotherTime') },
   ];
-  const told = whoName ?? t('whoGoes');
+  const gone = other ? goneOf(values.who) : undefined;
+  const told = gone === undefined ? (whoName ?? t('whoGoes')) : t('whoGoes');
   const tellsCustomer = target.mode === 'book' || seen.state === 'confirmed';
 
   return (
@@ -452,6 +453,12 @@ export function VisitForm({
               <Field
                 id="visit-who"
                 label={t('who')}
+                // Said whole: the box is too narrow for a name and what became of them.
+                helper={
+                  gone === undefined
+                    ? undefined
+                    : t(gone.gone === 'left' ? 'whoLeft' : 'whoArchived', { name: gone.name })
+                }
                 error={
                   wrong === 'who' ? t('whoMissing') : wrong === 'gone' ? t('whoGone') : undefined
                 }

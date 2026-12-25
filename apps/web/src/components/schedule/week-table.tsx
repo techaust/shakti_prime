@@ -15,6 +15,7 @@ import { istDay } from '../../screens/ist';
 import { dayOfMonth, minutesInDay, slotInRow, weekdayOf } from '../../screens/schedule';
 import { DragVisit } from './day-columns';
 import { useAwayWords } from './use-away-words';
+import { useTimes } from './use-visit-words';
 import { VisitCard } from './visit-card';
 
 /**
@@ -132,6 +133,7 @@ function Cell({
 }) {
   const t = useTranslations('schedule.board');
   const awayWords = useAwayWords();
+  const timesOf = useTimes();
   const { setNodeRef, isOver } = useDroppable({ id: `${row.id}|${day}` });
   return (
     <td
@@ -146,7 +148,7 @@ function Cell({
         {[
           ...new Set([
             ...away.map((one) => awayWords.kind(one)),
-            ...busy.map(() => t('elsewhere')),
+            ...busy.map((one) => t('elsewhereAt', { times: timesOf(one).times })),
           ]),
         ].map((words) => (
           <span

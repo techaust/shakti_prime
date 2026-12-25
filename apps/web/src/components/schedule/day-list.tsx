@@ -8,7 +8,7 @@ import { istTime, visitHref } from '../../screens/schedule';
 import { useAwayWords } from './use-away-words';
 import type { Names } from './use-conflict-words';
 import { useVisitStepName } from './use-visit-step-name';
-import { useVisitName, useVisitWords } from './use-visit-words';
+import { useTimes, useVisitName, useVisitWords } from './use-visit-words';
 
 interface Line {
   key: string;
@@ -25,6 +25,7 @@ export function DayList({ entityId, read }: { entityId: number; read: ScheduleVi
   const workOf = useVisitStepName();
   const wordsOf = useVisitWords();
   const awayWords = useAwayWords();
+  const timesOf = useTimes();
   const { visit, people } = read;
   const names: Names = Object.fromEntries(people.map((person) => [person.id, person.name]));
   const crew = people.length > 1;
@@ -40,8 +41,6 @@ export function DayList({ entityId, read }: { entityId: number; read: ScheduleVi
         })
       : words;
   const day = istDay(new Date(visit.startsAt));
-  const times = (one: { startsAt: string; endsAt: string }) =>
-    t('board.times', { from: istTime(one.startsAt), to: istTime(one.endsAt) });
   const lines: Line[] = [
     {
       key: visit.id,
@@ -55,7 +54,7 @@ export function DayList({ entityId, read }: { entityId: number; read: ScheduleVi
       at: one.startsAt,
       title:
         one.visit === null ? (
-          t('visit.otherVisit')
+          t('board.elsewhere')
         ) : (
           <Link
             href={visitHref(entityId, one.visit.id)}
@@ -66,10 +65,10 @@ export function DayList({ entityId, read }: { entityId: number; read: ScheduleVi
         ),
       detail: with_(
         one.visit === null
-          ? times(one)
+          ? timesOf(one).times
           : t('agenda.workWho', {
               work: workOf({ ...one.visit, subsidyStage: null }),
-              who: times(one),
+              who: timesOf(one).times,
             }),
         one.personIds,
       ),

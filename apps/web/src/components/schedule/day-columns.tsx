@@ -174,26 +174,27 @@ function Column({
     return at === undefined ? [] : [{ one, ...at }];
   });
   const allDay = spans.find((span) => span.from === from && span.to === to);
+  /** Under the name: how many visits, or why there is none. */
+  const has =
+    row.kind === 'engineer' && allDay !== undefined && visits.length === 0
+      ? awayWords.kind(allDay.one)
+      : visits.length === 0 && elsewhere.length > 0
+        ? t('elsewhere')
+        : count;
   const place = (start: number, end: number): CSSProperties => ({
     top: high(Math.max(start, from) - from),
     height: high(Math.min(end, to) - Math.max(start, from)),
   });
   return (
     <section
-      aria-label={t('columnName', { name: row.name, visits: count })}
+      aria-label={t('columnName', { name: row.name, visits: has })}
       className="flex w-36 min-w-36 grow flex-col"
     >
       <div className="bg-surface border-border sticky top-0 z-10 h-12 border-b px-2">
         <h3 className="text-body truncate font-semibold" title={row.name}>
           {row.name}
         </h3>
-        <p className="text-text-muted text-caption truncate">
-          {row.kind === 'engineer' && allDay !== undefined && visits.length === 0
-            ? awayWords.kind(allDay.one)
-            : visits.length === 0 && elsewhere.length > 0
-              ? t('elsewhere')
-              : count}
-        </p>
+        <p className="text-text-muted text-caption truncate">{has}</p>
       </div>
       <div
         ref={setNodeRef}

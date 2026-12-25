@@ -107,15 +107,19 @@ export function VisitBand({
     );
   }
   if (clashing) {
+    // Nobody else is in the way: whoever was to go left, and another hour would not mend it.
+    const gone = visit.conflicts.every((clash) => clash.kind === 'cannot_go');
     return (
       <WaitBand
         tone="others"
-        title={t('clash')}
+        title={t(gone ? 'gone' : 'clash')}
         detail={visit.state === 'proposed' ? `${clashes} ${t('clashKept')}` : clashes}
         action={
           moveTo === null ? (
             <Button asChild>
-              <Link href={moveVisitHref(acted.entityId, visit.id)}>{t('anotherTime')}</Link>
+              <Link href={moveVisitHref(acted.entityId, visit.id)}>
+                {t(gone ? 'giveOn' : 'anotherTime')}
+              </Link>
             </Button>
           ) : (
             <MoveTo

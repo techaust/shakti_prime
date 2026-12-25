@@ -132,10 +132,19 @@ function AgendaVisit({
   const t = useTranslations('schedule.agenda');
   const words = useVisitWords()(visit);
   const clash = clashes(visit);
-  const board = useTranslations('schedule.board');
+  /** An hour, with its day in small above it when that is not the one it is listed under. */
   const time = (at: string) => {
     const on = istDay(new Date(at));
-    return on === day ? istTime(at) : board('dayTime', { day: dayOfMonth(on), time: istTime(at) });
+    return (
+      <>
+        {on === day ? null : (
+          <span className="text-text-muted text-body-dense block font-normal whitespace-nowrap">
+            {dayOfMonth(on)}{' '}
+          </span>
+        )}
+        {istTime(at)}
+      </>
+    );
   };
   return (
     <li className="border-border border-b last:border-b-0">

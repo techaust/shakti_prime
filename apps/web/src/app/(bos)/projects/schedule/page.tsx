@@ -290,7 +290,7 @@ async function BoardView({
         entityId={entityId}
         visits={clashing}
         names={names}
-        week={week}
+        day={week ? undefined : address.day}
       />
       {board.truncated ? <p className="text-text-muted">{t('truncated')}</p> : null}
       {tiles === undefined || address.map !== true ? null : (

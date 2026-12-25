@@ -29,7 +29,7 @@ export interface VisitCardProps {
   on: 'day' | 'week';
   /** Too short a visit for more than one line. */
   short?: boolean;
-  /** Beside others at the same time: too narrow for the name before the hour. */
+  /** Beside others at the same time: too narrow for a name, so the hour leads. */
   narrow?: boolean;
 }
 
@@ -70,21 +70,19 @@ function CardWords({
         ];
   return (
     <>
-      <span className={cn('text-text font-semibold', short && 'truncate')}>
+      <span className={cn('text-text font-semibold', (short || narrow) && 'shrink-0 truncate')}>
         {clash ? (
           <WentWrongIcon aria-hidden className="text-danger mr-1 inline size-3 align-[-1px]" />
         ) : null}
-        {short
-          ? narrow
-            ? t('board.shortHour', { time: from, customer: words.customer })
-            : `${words.customer}, ${from}`
-          : words.customer}
+        {narrow ? from : short ? `${words.customer}, ${from}` : words.customer}
       </span>
       <span className={cn('flex flex-col', second, short && 'sr-only')}>
-        {[...lines, member ? t('board.withCrew') : undefined]
+        {[narrow ? words.customer : undefined, ...lines, member ? t('board.withCrew') : undefined]
           .filter((line) => line !== undefined)
           .map((line) => (
-            <span key={line}>{line}</span>
+            <span key={line} className={cn(narrow && 'truncate')}>
+              {line}
+            </span>
           ))}
       </span>
     </>
@@ -114,7 +112,13 @@ export function VisitCard({
       draggable={false}
       // A narrow or a short card cuts its words: the mouse is told them whole.
       title={`${said.name}, ${said.times}`}
-      className={cn(box, 'hover:border-border-strong', lookOf(visit), className)}
+      className={cn(
+        box,
+        narrow === true && 'px-1',
+        'hover:border-border-strong',
+        lookOf(visit),
+        className,
+      )}
     >
       <CardWords
         visit={visit}

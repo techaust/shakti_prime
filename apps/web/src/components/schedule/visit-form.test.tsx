@@ -125,6 +125,9 @@ describe('who goes, in the visit form', () => {
     { who: `e:${LEFT}`, name: 'Mohan Lal', shown: '> Mohan Lal, no longer works here' },
   ])('marks its own that can go on no visit, and asks for another: $name', async (c) => {
     expect(await offered({ who: c.who, name: c.name })).toContain(c.shown);
+    // Whole under the box as well, which is too narrow for it; nobody is said to be told by name.
+    expect(document.body.textContent.split(c.shown.slice(2))).toHaveLength(3);
+    expect(document.body.textContent).not.toContain(`${c.name} is told`);
     await click(button(words.submitMove));
     expect(document.body.textContent).toContain(words.whoGone);
     expect(actions.checkScheduleVisit).not.toHaveBeenCalled();
