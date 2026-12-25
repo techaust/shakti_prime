@@ -86,8 +86,8 @@ import {
   reopenOpportunity as reopenOpportunityCommand,
   winOpportunity as winOpportunityCommand,
   type AnyCommand,
-  type LeadPage,
 } from '@shakti/domain';
+import { toLeadRows, type LeadRowPage } from '../screens/lead-rows';
 import { toResult, type ActionResult } from './result';
 import {
   commandOptions,
@@ -150,16 +150,18 @@ export async function takeEnquiry(
  * lead viewing All companies gets their team's leads of each, as the board shows them
  * (`listLeadsAcross()`).
  */
-export async function listLeads(rawInput: unknown): Promise<ActionResult<LeadPage>> {
+export async function listLeads(rawInput: unknown): Promise<ActionResult<LeadRowPage>> {
   return toResult('listLeads', async () => {
     const principal = await signedIn();
     const input = parseInput(ListLeadsInput, rawInput);
     const { requestId } = await requestMeta();
-    return listLeadsAcross(
-      principal,
-      (scope, read) =>
-        executeQuery(principal, { ...scope, requestId }, read, { name: 'listLeads' }),
-      input,
+    return toLeadRows(
+      await listLeadsAcross(
+        principal,
+        (scope, read) =>
+          executeQuery(principal, { ...scope, requestId }, read, { name: 'listLeads' }),
+        input,
+      ),
     );
   });
 }

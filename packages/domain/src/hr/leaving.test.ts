@@ -18,9 +18,12 @@ describe('leftSignInsDay', () => {
     expect(leftSignInsDay(new Date('2027-01-01T06:00:00Z'), 'close')).toBe('2026-12-31');
   });
 
-  it('is told, not closed, until the owner says otherwise', () => {
-    expect(WORKSHOP_DEFAULTS.hr.signInAfterLeaving).toBe('tell');
-    expect(leftSignInsDay(midnight)).toBe('2026-12-25');
+  it('is closed by the platform, as the owner decided', () => {
+    expect(WORKSHOP_DEFAULTS.hr.signInAfterLeaving).toBe('close');
+    expect(leftSignInsDay(lastMinute)).toBe('2026-12-23');
+    expect(leftSignInsDay(midnight)).toBe('2026-12-24');
+    expect(leftSignInsRecordedBefore(lastMinute)).toBe('2026-12-23T18:30:00.000Z');
+    expect(leftSignInsRecordedBefore(midnight)).toBe('2026-12-24T18:30:00.000Z');
   });
 });
 

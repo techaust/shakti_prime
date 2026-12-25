@@ -2,6 +2,8 @@
 // Browser code: types only from the contracts.
 import type {
   PrivacyItemDto,
+  PrivacyRequestDto,
+  PrivacyRequestRowDto,
   PrivacyRequestState,
   PrivacyRequestView,
   PrivacySubjectDto,
@@ -63,6 +65,63 @@ export const PRIVACY_STATE_TONE: Record<PrivacyRequestState, StatusTone> = {
   answered: 'success',
   refused: 'neutral',
 };
+
+/** From how many days before it is due a case says the days left rather than the date alone. */
+const NEAR_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The days until a case is due while that is near or past: 0 today, below it for each day late.
+ * Undefined for a day further off, for a case that is answered or refused, and for one that waits
+ * for an order: nobody can finish it, and its day is counted anew once they can.
+ */
+export function daysUntilDue(
+  { dueOn, state, waits }: Pick<PrivacyRequestRowDto, 'dueOn' | 'state' | 'waits'>,
+  today: string,
+): number | undefined {
+  if (isClosed(state) || waits === 'order') return undefined;
+  const days = Math.round((Date.parse(dueOn) - Date.parse(today)) / DAY_MS);
+  return days <= NEAR_DAYS ? days : undefined;
+}
+
+/** Whether a case is answered or refused, after which nothing of it changes. */
+export function isClosed(state: PrivacyRequestState): boolean {
+  return state === 'answered' || state === 'refused';
+}
+
+/**
+ * What an open case waits for, in the order its work goes; none once it is closed, and none where
+ * the erasure's own part of the page says it: a case that must name the person who asked, and one
+ * of whose records some wait for an order.
+ */
+export type PrivacyCaseWait =
+  | 'start'
+  | 'prepareCopy'
+  | 'copyComing'
+  | 'sendCopy'
+  | 'erase'
+  | 'tellErased'
+  | 'correct'
+  | 'answer';
+
+export function privacyCaseWait(
+  c: Pick<PrivacyRequestDto, 'kind' | 'state' | 'export' | 'erasedAt' | 'leadOfSeveral' | 'waits'>,
+): PrivacyCaseWait | undefined {
+  if (isClosed(c.state)) return undefined;
+  if (c.state === 'received') return 'start';
+  switch (c.kind) {
+    case 'access':
+      if (c.export === null || c.export.expired) return 'prepareCopy';
+      return c.export.fileId === null ? 'copyComing' : 'sendCopy';
+    case 'erasure':
+      if (c.leadOfSeveral || c.waits !== null) return undefined;
+      return c.erasedAt === null ? 'erase' : 'tellErased';
+    case 'correction':
+      return 'correct';
+    default:
+      return 'answer';
+  }
+}
 
 export const PRIVACY_WAITS_TONE: Record<PrivacyWaits, StatusTone> = {
   order: 'neutral',

@@ -62,6 +62,9 @@ export const TARGET_METRICS = [
   'kw',
 ] as const satisfies readonly TargetMetric[];
 
+/** The largest target one box takes (`TARGET_VALUE_MAX`). */
+export const TARGET_VALUE_MAX = 1_000_000;
+
 export const TARGET_PERIODS = ['day', 'week', 'month'] as const satisfies readonly TargetPeriod[];
 
 /** How a customer accepted a quote (SAL-05). */

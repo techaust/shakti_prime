@@ -251,7 +251,7 @@ export const SetPrivacyContactInput = z
     name: z.string().trim().min(2).max(120),
     email: EmailSchema,
     phone: PhoneInputSchema,
-    seen: PrivacyContactAsRead.strict().optional(),
+    seen: PrivacyContactAsRead.strict(),
   })
   .strict();
 export type SetPrivacyContactInput = z.input<typeof SetPrivacyContactInput>;
@@ -614,7 +614,15 @@ export const PrivacyIncidentDto = z
      * The lost phone the incident is about; null without one. When it said it was empty, and
      * whether the office took the order back, as far as the reader may see that phone.
      */
-    phone: z.object({ emptiedAt: Instant.nullable(), takenBack: z.boolean() }).strict().nullable(),
+    phone: z
+      .object({
+        emptiedAt: Instant.nullable(),
+        takenBack: z.boolean(),
+        /** Whose phone it is, or null to a reader who does not see the phone. */
+        personId: IdSchema.nullable(),
+      })
+      .strict()
+      .nullable(),
   })
   .strict();
 export type PrivacyIncidentDto = z.infer<typeof PrivacyIncidentDto>;
@@ -637,6 +645,7 @@ export type GetIncidentPhoneInput = z.input<typeof GetIncidentPhoneInput>;
 export const IncidentPhoneDto = z
   .object({
     id: IdSchema,
+    personId: IdSchema,
     person: z.string(),
     /** The phone's model as the app reported it, when it did. */
     name: z.string().nullable(),

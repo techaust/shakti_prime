@@ -1,6 +1,6 @@
 {
-  "id": "559d5ba7-325c-45bf-ab0d-15c6d50191cc",
-  "prevId": "246565c7-a5cb-4f23-9414-c7e553fabbe9",
+  "id": "c4a204af-1796-4bf2-bedd-379088a9509a",
+  "prevId": "e5d576d5-fc71-4886-8fbe-c081adcdddc2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -48628,6 +48628,33 @@
           ],
           "isUnique": false,
           "where": "\"whatsapp_threads\".\"needs_reply\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "whatsapp_threads_entity_latest_idx": {
+          "name": "whatsapp_threads_entity_latest_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "(case when \"last_inbound_at\" is null then \"created_at\" else \"last_inbound_at\" end)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

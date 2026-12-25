@@ -44,6 +44,16 @@ const EXCEPTIONS: readonly { name: string; value: string; why: string }[] = [
     value: 'text-[length:min(var(--font-caption-size),3.75vw)]',
     why: 'the one word of a place in the bar stops growing where a fifth of the phone is full',
   },
+  {
+    name: 'screens/messaging/whatsapp-thread.tsx',
+    value: 'max-h-[55dvh]',
+    why: "a chat scrolls inside itself, in a part of the screen's own height that leaves room for the reply",
+  },
+  {
+    name: 'screens/messaging/whatsapp-thread.tsx',
+    value: 'min-h-[calc(100dvh-var(--spacing-topbar)-var(--spacing-phone-bar)-6rem)]',
+    why: "a short chat fills a phone's screen between its two bars, so the reply stands at the foot",
+  },
 ];
 
 /**
@@ -54,10 +64,8 @@ const TYPE_ROLES_TO_COME: readonly string[] = [
   'app/(bos)',
   'components/activity',
   'components/agents',
-  'components/calling',
   'components/calls',
   'components/converters',
-  'components/converting',
   'components/customers',
   'components/dispatch',
   'components/documents',
@@ -71,23 +79,16 @@ const TYPE_ROLES_TO_COME: readonly string[] = [
   'components/integrations',
   'components/inventory',
   'components/knowledge',
-  'components/leads',
   'components/loans',
   'components/notifications',
   'components/orders',
   'components/privacy',
   'components/projects',
   'components/quotes',
-  'components/reports',
   'components/returns',
   'components/screens',
-  'components/sizing',
-  'components/tally',
-  'components/targets',
   'components/theme.tsx',
   'screens/concierge',
-  'screens/copilot',
-  'screens/messaging',
   'screens/scan',
 ];
 

@@ -3,13 +3,23 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound, redirect } from 'next/navigation';
 import { getIncidentPhone, listPrivacyIncidents } from '../../../../../actions/privacy';
-import { PrivacyIncidentsScreen } from '../../../../../components/privacy/privacy-incidents-screen';
+import { FailedRead } from '../../../../../components/integrations/failed-read';
+import { LostPhoneBand } from '../../../../../components/privacy/lost-phone-band';
+import {
+  PrivacyIncidentsScreen,
+  RecordIncident,
+} from '../../../../../components/privacy/privacy-incidents-screen';
+import { CompanyTabs, PrivacyViews } from '../../../../../components/privacy/privacy-tabs';
 import { FailureMessage } from '../../../../../components/screens/failure';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
 import { companyParam } from '../../../../../screens/customers';
-import { privacyIncidentHref } from '../../../../../screens/privacy';
+import {
+  privacyIncidentHref,
+  privacyIncidentsHref,
+  privacyListHref,
+} from '../../../../../screens/privacy';
 import { firstFailure } from '../../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -54,33 +64,47 @@ export default async function PrivacyIncidentsPage({
   if (entityId === undefined) notFound();
   const t = await getTranslations('privacy.incidents');
   const names = companyNames(access);
+  const nameOf = (id: number) => names[id] ?? String(id);
+  const lostPhone =
+    lost?.ok === true && place !== undefined
+      ? {
+          phone: lost.data,
+          companies: waiting.map((c) => ({ id: c.entityId, name: nameOf(c.entityId) })),
+        }
+      : undefined;
   const page = await listPrivacyIncidents({ entityId, limit: 50 });
   return (
-    <Page title={t('title')} description={t('intro')}>
-      {lost?.ok === false ? <FailureMessage failure={firstFailure(lost)} /> : null}
-      {page.ok ? (
-        <PrivacyIncidentsScreen
-          key={`${String(entityId)}:${place === undefined ? '' : String(phone)}`}
-          initial={page.data}
+    <Page
+      back={{ href: privacyListHref(entityId), label: (await getTranslations('privacy'))('title') }}
+      title={t('title')}
+      description={t('intro')}
+      width="detail"
+      tabs={
+        <CompanyTabs
+          companies={principal.entityIds.map((id) => ({ id, name: nameOf(id) }))}
           entityId={entityId}
-          canWrite={canWrite}
-          lost={
-            lost?.ok === true && place !== undefined
-              ? {
-                  phone: lost.data,
-                  companies: waiting.map((c) => ({
-                    id: c.entityId,
-                    name: names[c.entityId] ?? String(c.entityId),
-                  })),
-                }
-              : undefined
-          }
-          companies={Object.fromEntries(
-            principal.entityIds.map((id) => [id, names[id] ?? String(id)]),
-          )}
+          hrefOf={privacyIncidentsHref}
         />
+      }
+      primary={
+        canWrite ? (
+          <RecordIncident
+            key={`${String(entityId)} ${lostPhone?.phone.id ?? ''}`}
+            entityId={entityId}
+            lost={lostPhone}
+          />
+        ) : undefined
+      }
+    >
+      {lost?.ok === false ? <FailureMessage failure={firstFailure(lost)} /> : null}
+      {lostPhone === undefined ? null : (
+        <LostPhoneBand phone={lostPhone.phone} companies={lostPhone.companies.map((c) => c.name)} />
+      )}
+      <PrivacyViews entityId={entityId} current="incidents" />
+      {page.ok ? (
+        <PrivacyIncidentsScreen key={entityId} initial={page.data} entityId={entityId} />
       ) : (
-        <FailureMessage failure={firstFailure(page)} />
+        <FailedRead failure={firstFailure(page)} />
       )}
     </Page>
   );

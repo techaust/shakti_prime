@@ -3,15 +3,12 @@
 import type { CustomerSiteDto } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
 import { warrantyClaimHref } from '../../screens/warranty-claim-href';
+import { usePartOnPress } from '../screens/use-part-on-press';
 
-// The dialog loads on first use, so Account 360 and the serial's page ship only the button.
-const RaiseClaimDialog = dynamic(() =>
-  import('./warranty-dialogs').then((m) => m.RaiseClaimDialog),
-);
+// Fetched by the press, so Account 360 and the serial's page ship only the button.
+const loadDialog = () => import('./warranty-dialogs').then((m) => m.RaiseClaimDialog);
 
 /**
  * Raise a warranty claim (R3, docs/03-roadmap-appendix/phase3.md §7.5): on Account 360 for the
@@ -28,33 +25,31 @@ export function RaiseClaimButton({
 }) {
   const t = useTranslations('warranty');
   const router = useRouter();
-  const button = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  const { pending, opened, open, close } = usePartOnPress(loadDialog);
+  const Dialog = opened?.part;
   return (
     <>
       <Button
-        ref={button}
         variant="secondary"
-        onClick={() => {
-          setOpen(true);
+        pending={pending}
+        onClick={(event) => {
+          open(event.currentTarget);
         }}
       >
         {t('raise')}
       </Button>
-      {open ? (
-        <RaiseClaimDialog
+      {Dialog === undefined ? null : (
+        <Dialog
           entityId={entityId}
           on={on}
-          returnFocusTo={() => [button.current]}
-          onClose={() => {
-            setOpen(false);
-          }}
+          returnFocusTo={() => [opened?.button]}
+          onClose={close}
           onSaved={(claim) => {
-            setOpen(false);
+            close();
             router.push(warrantyClaimHref(claim.entityId, claim.id));
           }}
         />
-      ) : null}
+      )}
     </>
   );
 }

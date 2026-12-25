@@ -18,7 +18,7 @@ Your work is to run the group: decide, approve and keep the system set up right.
 
 - People, their teams and their roles: [People](/admin/users), [Teams](/admin/teams) and [Roles](/admin/roles).
 - Companies, their numbers and documents: [Companies](/settings/companies).
-- How far each agent may go and spend: [Assistants](/admin/agents).
+- How far each assistant may go and spend: [Assistants](/admin/agents).
 
 ## Watching
 

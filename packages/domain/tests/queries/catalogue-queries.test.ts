@@ -18,6 +18,7 @@ import { getItem, getKit, listKits } from '../../src/queries/catalogue/catalogue
 import { listItems } from '../../src/queries/catalogue/list-items';
 import { listKitPrices, listPriceChanges } from '../../src/queries/pricing/price-history';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
+import { asShown } from '../as-shown';
 
 afterAll(closeDb);
 
@@ -93,19 +94,28 @@ beforeAll(async () => {
     [ids.sharedList, '1200.00'],
     [ids.entity2List, '900.00'],
   ] as const) {
-    await asPrincipal(exec, (context) =>
+    await asPrincipal(exec, async (context) =>
       runCommand(
         setPrice,
         { context, audit, outbox },
-        { priceListId, itemId: ids.pumpA, price, reason: `${tag} change` },
+        await asShown(exec, setPrice, {
+          priceListId,
+          itemId: ids.pumpA,
+          price,
+          reason: `${tag} change`,
+        }),
       ),
     );
   }
-  await asPrincipal(exec, (context) =>
+  await asPrincipal(exec, async (context) =>
     runCommand(
       setPrice,
       { context, audit, outbox },
-      { priceListId: ids.sharedList, kitId: ids.kit, price: '9000.00' },
+      await asShown(exec, setPrice, {
+        priceListId: ids.sharedList,
+        kitId: ids.kit,
+        price: '9000.00',
+      }),
     ),
   );
 });
@@ -248,8 +258,12 @@ describe('listKitPrices and listPriceChanges (Price Master)', () => {
 
   it('names the version of the list and the day a change counts from, and no price that never counted', async () => {
     const set = (priceListId: string, itemId: string, price: string) =>
-      asPrincipal(exec, (context) =>
-        runCommand(setPrice, { context, audit, outbox }, { priceListId, itemId, price }),
+      asPrincipal(exec, async (context) =>
+        runCommand(
+          setPrice,
+          { context, audit, outbox },
+          await asShown(exec, setPrice, { priceListId, itemId, price }),
+        ),
       );
     // On the list in use, one that starts later, one withdrawn before it started, and a draft.
     await set(ids.sharedList, ids.pumpB, '10.00');
@@ -281,12 +295,20 @@ describe('listPriceChanges of what was tried on a draft', () => {
       ),
     );
   const approve = (priceListId: string) =>
-    asPrincipal(exec, (context) =>
-      runCommand(approvePriceList, { context, audit, outbox }, { priceListId }),
+    asPrincipal(exec, async (context) =>
+      runCommand(
+        approvePriceList,
+        { context, audit, outbox },
+        await asShown(exec, approvePriceList, { priceListId }),
+      ),
     );
   const type = (priceListId: string, itemId: string, price: string) =>
-    asPrincipal(exec, (context) =>
-      runCommand(setPrice, { context, audit, outbox }, { priceListId, itemId, price }),
+    asPrincipal(exec, async (context) =>
+      runCommand(
+        setPrice,
+        { context, audit, outbox },
+        await asShown(exec, setPrice, { priceListId, itemId, price }),
+      ),
     );
   const changesOf = async (itemId: string) =>
     (await asPrincipal(reader(), (ctx) => listPriceChanges(ctx, { itemId }))).items.map((c) => [

@@ -29,6 +29,10 @@
     "sixDigits": "Type the 6 digits of the code from your authenticator app.",
     "askSignOutWhy": "What is not sent yet stays on this phone and is sent once you sign in here again. A form you have not finished is kept here for 30 days, and nobody else can see it."
   },
+  "number": {
+    "withPoint": "Write {number}, with a point.",
+    "noCommas": "Write the number without commas."
+  },
   "unlock": {
     "chooseTitle": "Choose a PIN",
     "chooseIntro": "You'll use these 4 digits to open the app. Pick numbers that are easy for you to remember and hard for others to guess. The app goes on when you type the fourth.",

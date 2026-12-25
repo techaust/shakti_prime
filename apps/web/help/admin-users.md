@@ -8,7 +8,7 @@ Everyone who can sign in, their role and team in each company, and who needs you
 - **Invite a person**. They get an email with a link to choose their password.
 - Open a person to see what they can do in each company and where they are signed in.
 - **Change roles** and teams on their own page. Under the three dots are **Move all leads**, **Reset authenticator app** and **Suspend**, or **Reactivate**.
-- **Suspend** somebody who left, beside their name under **Needs you** or on their own page. When another company still has them at work, take away their role in the company they left instead.
+- **Suspend** whoever left and is still named under **Needs you**, such as an Executive, there or on their own page. For somebody another company still has at work, take away their role in the company they left instead.
 - On the page of somebody who left, see what is still in their name, such as open leads, and where to hand it over.
 - **Send invitation again** to somebody who has not signed in yet.
 - Sign a person out of a browser, or out of the field app on a lost phone.
@@ -16,6 +16,7 @@ Everyone who can sign in, their role and team in each company, and who needs you
 
 ## Good to know
 
+- The sign-in of somebody who left closes by itself in the night after their last day, once no company has them on its staff list. An Executive's does not: another Executive suspends them.
 - **Left** means the person is on no company's staff list any more and their sign-in is closed. If they come back, ask HR to put them back on the staff list, then **Reactivate** them.
 - What they had in their name stays there until somebody hands it over.
 - To change a person who also works in a company you are not viewing, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.

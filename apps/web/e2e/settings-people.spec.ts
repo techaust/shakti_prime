@@ -245,11 +245,24 @@ test.describe('who needs somebody, and what ends it', () => {
     await (
       await hydrated(page.getByLabel('Shakti Supreme', { exact: true }))
     ).selectOption({ label: 'Accounts' });
+    // Their page comes slowly after Save. A company chosen meanwhile is not held up by the form,
+    // which has nothing left to lose.
+    const { pathname } = new URL(page.url());
+    const theirs = (url: URL) => url.pathname === pathname && !url.searchParams.has('change');
+    await page.route(theirs, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      await route.continue();
+    });
     await page.getByRole('button', { name: 'Save roles' }).click();
     await expect(page.getByText(`Roles changed for ${run.caller}.`)).toBeVisible();
-    await expect(page.getByRole('heading', { name: run.caller, level: 1 })).toBeVisible();
-
+    await expect(
+      page.getByRole('heading', { name: `Change roles for ${run.caller}`, level: 1 }),
+    ).toBeVisible();
     await showCompany(page, COMPANY);
+    await page.unroute(theirs);
+    await expect(
+      page.getByRole('heading', { name: run.caller, exact: true, level: 1 }),
+    ).toBeVisible();
     await expect(note).toContainText('choose All companies at the top of the screen first');
     await expect(change).toHaveCount(0);
     // The other company is named nowhere on the page, nor in what the page was sent.

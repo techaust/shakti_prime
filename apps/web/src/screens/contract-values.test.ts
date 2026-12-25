@@ -15,6 +15,9 @@ import {
   QUOTE_ORDER_GROUPS as CONTRACT_QUOTE_ORDER_GROUPS,
   REPORT_KEYS as CONTRACT_REPORT_KEYS,
   REPORT_PERIOD_DAYS_MAX as CONTRACT_REPORT_PERIOD_DAYS_MAX,
+  REPORT_PERIODS as CONTRACT_REPORT_PERIODS,
+  TARGET_VALUE_MAX as CONTRACT_TARGET_VALUE_MAX,
+  PROJECT_CYCLE_KINDS as CONTRACT_PROJECT_CYCLE_KINDS,
   REPORT_ROWS_MAX as CONTRACT_REPORT_ROWS_MAX,
   // H4 the Inventory home and stock reports
   INVENTORY_EXPORT_ROWS_MAX as CONTRACT_INVENTORY_EXPORT_ROWS_MAX,
@@ -119,6 +122,7 @@ import {
   WhatsAppMessageDirectionSchema,
   WhatsAppMessageKindSchema,
   WhatsAppMessageStatusSchema,
+  ChatViewSchema,
   WhatsAppTemplateButtonSchema,
   WhatsAppTemplateCategorySchema,
   WhatsAppTemplateHeaderSchema,
@@ -309,6 +313,8 @@ import {
   JOB_COST_VARIANCE_VIEWS,
   REPORT_KEYS,
   REPORT_PERIOD_DAYS_MAX,
+  REPORT_PERIODS,
+  PROJECT_CYCLE_KINDS,
   REPORT_ROWS_MAX,
   // H4
   INVENTORY_EXPORT_ROWS_MAX,
@@ -339,6 +345,7 @@ import {
   WHATSAPP_BUTTON_KINDS,
   HIDDEN_AMOUNT_MARK,
   WHATSAPP_MESSAGE_STATUSES,
+  CHAT_VIEWS,
   WHATSAPP_TEMPLATE_CATEGORIES,
   WHATSAPP_TEMPLATE_HEADERS,
   WHATSAPP_TEMPLATE_PURPOSES,
@@ -415,6 +422,7 @@ import {
   HOME_LANE_MARKS_MAX,
   HOME_TEAM_NEXT_MAX,
   TARGET_PERIODS,
+  TARGET_VALUE_MAX,
   TARGET_SCOPES,
   WEBHOOK_PROVIDERS,
   QUOTE_ACCEPTED_VIA,
@@ -643,6 +651,7 @@ describe('the contract values copied for the browser', () => {
     expect(HOME_LANE_MARKS_MAX).toBe(CONTRACT_LANE_MARKS_MAX);
     expect(HOME_TEAM_NEXT_MAX).toBe(CONTRACT_TEAM_NEXT_MAX);
     expect(TARGET_PERIODS).toEqual(TargetPeriodSchema.options);
+    expect(TARGET_VALUE_MAX).toBe(CONTRACT_TARGET_VALUE_MAX);
     expect(QUOTE_ACCEPTED_VIA).toEqual(QuoteAcceptedViaSchema.options);
     expect(COMMISSION_ACCRUAL_STATES).toEqual(CommissionAccrualStateSchema.options);
     expect(SUBSIDY_SCHEMES).toEqual(SubsidySchemeSchema.options);
@@ -688,6 +697,7 @@ describe('the contract values copied for the browser', () => {
     expect(CLICK_TO_DIAL_FLAG).toBe(contractClickToDialFlag);
     expect(WHATSAPP_MESSAGE_KINDS).toEqual(WhatsAppMessageKindSchema.options);
     expect(WHATSAPP_MESSAGE_STATUSES).toEqual(WhatsAppMessageStatusSchema.options);
+    expect(CHAT_VIEWS).toEqual(ChatViewSchema.options);
     expect(WHATSAPP_TEMPLATE_CATEGORIES).toEqual(WhatsAppTemplateCategorySchema.options);
     expect(WHATSAPP_TEMPLATE_STATUSES).toEqual(WhatsAppTemplateStatusSchema.options);
     expect(WHATSAPP_TEMPLATE_HEADERS).toEqual(WhatsAppTemplateHeaderSchema.options);
@@ -956,6 +966,8 @@ describe('the contract values copied for the browser', () => {
         ]),
       ].sort(),
     );
+    expect(REPORT_PERIODS).toEqual(CONTRACT_REPORT_PERIODS);
+    expect(PROJECT_CYCLE_KINDS).toEqual(CONTRACT_PROJECT_CYCLE_KINDS);
     expect(REPORT_PERIOD_DAYS_MAX).toBe(CONTRACT_REPORT_PERIOD_DAYS_MAX);
     expect(REPORT_ROWS_MAX).toEqual(CONTRACT_REPORT_ROWS_MAX);
     // H4 the Inventory home and stock reports

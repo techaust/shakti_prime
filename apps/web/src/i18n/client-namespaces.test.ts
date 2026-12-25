@@ -9,8 +9,7 @@ import {
   publicErrorKeys,
 } from '../auth/public-errors';
 import { REASONS } from '../auth/errors';
-import { addWords } from './add-messages';
-import { CLIENT_SCOPES, PAGE_WORDS, type ClientScope } from './client-namespaces';
+import { CLIENT_SCOPES, type ClientScope } from './client-namespaces';
 import { SHORT_ERROR_KEYS } from './short-errors';
 
 // The test reads the source of every page and what it imports, slow beside other checks.
@@ -27,13 +26,13 @@ function resolveImport(from: string, spec: string): string | undefined {
   );
 }
 
-/** The top-level group a client file translates, the group of `auth` it does, and any part of a group. */
-const NAMESPACE = /useTranslations\(\s*[`'"]([a-zA-Z]+)/g;
+/** The group a client file translates with the part it names, and the group of `auth` it does. */
+const NAMESPACE = /useTranslations\(\s*[`'"]([a-zA-Z]+(?:\.[a-zA-Z]+)?)/g;
 const AUTH_GROUP = /useTranslations\(\s*[`'"]auth\.([a-zA-Z]+)/g;
-const PART = /useTranslations\(\s*[`'"]([a-zA-Z]+\.[a-zA-Z]+)/g;
 
 /**
- * The namespaces the client components reachable from `entries` translate: every file a
+ * The groups the client components reachable from `entries` translate, each with the part it names
+ * (`auth.home`), as `CLIENT_SCOPES` writes them: every file a
  * `'use client'` file imports runs in the browser too, so its `useTranslations` counts; a server
  * component's does not.
  */
@@ -75,6 +74,15 @@ function routeFiles(dir: string): string[] {
   });
 }
 
+/** A screen below a folder's own that adds its words in a layout of its own (`/leads/board`). */
+const BELOW = (Object.keys(CLIENT_SCOPES) as ClientScope[]).filter(
+  (scope) => scope.split('/').length > 2,
+);
+
+/** Whether the scope sends what is used: the whole group, or the part of it. */
+const covers = (sent: readonly string[], used: string) =>
+  sent.includes(used) || sent.includes(used.split('.')[0] ?? '');
+
 const segments = readdirSync(bos).filter((name) => statSync(join(bos, name)).isDirectory());
 
 /** What each scope's client code reaches, and the scopes whose messages it already has. */
@@ -90,8 +98,15 @@ const SCOPES: { scope: ClientScope; entries: string[]; inherits: ClientScope[] }
   { scope: 'bos', entries: [join(bos, 'layout.tsx'), join(bos, 'error.tsx')], inherits: ['root'] },
   ...segments.map((name) => ({
     scope: `/${name}` as ClientScope,
-    entries: routeFiles(join(bos, name)),
+    entries: routeFiles(join(bos, name)).filter(
+      (file) => !BELOW.some((scope) => file.startsWith(join(bos, scope, '/'))),
+    ),
     inherits: ['root', 'bos'] as ClientScope[],
+  })),
+  ...BELOW.map((scope) => ({
+    scope,
+    entries: routeFiles(join(bos, scope)),
+    inherits: ['root', 'bos', `/${scope.split('/')[1] ?? ''}`] as ClientScope[],
   })),
 ];
 
@@ -106,10 +121,10 @@ describe('messages sent to the browser, by part of the app (AUDIT L12, WEB-1)', 
     ({ scope, entries, inherits }) => {
       const used = clientNamespaces(entries);
       const own: readonly string[] = CLIENT_SCOPES[scope];
-      const above = new Set<string>(inherits.flatMap((s) => CLIENT_SCOPES[s]));
-      expect([...used].filter((ns) => !own.includes(ns) && !above.has(ns)).sort()).toEqual([]);
-      expect(own.filter((ns) => !used.has(ns))).toEqual([]);
-      expect(own.filter((ns) => above.has(ns))).toEqual([]);
+      const above: readonly string[] = inherits.flatMap((s) => CLIENT_SCOPES[s]);
+      expect([...used].filter((u) => !covers(own, u) && !covers(above, u)).sort()).toEqual([]);
+      expect(own.filter((sent) => ![...used].some((u) => covers([sent], u)))).toEqual([]);
+      expect(own.filter((sent) => covers(above, sent))).toEqual([]);
     },
   );
 
@@ -118,34 +133,12 @@ describe('messages sent to the browser, by part of the app (AUDIT L12, WEB-1)', 
       readFileSync(file, 'utf8').includes(`<ClientMessages scope="${scope}"`);
     expect(provides(join(app, 'layout.tsx'), 'root')).toBe(true);
     expect(provides(join(bos, 'layout.tsx'), 'bos')).toBe(true);
-    for (const name of segments) {
-      expect({ name, ok: provides(join(bos, name, 'layout.tsx'), `/${name}`) }).toEqual({
-        name,
+    for (const scope of [...segments.map((name) => `/${name}`), ...BELOW]) {
+      expect({ scope, ok: provides(join(bos, scope, 'layout.tsx'), scope) }).toEqual({
+        scope,
         ok: true,
       });
     }
-  });
-});
-
-describe('the words one page alone shows', () => {
-  it.each(Object.entries(PAGE_WORDS))('%s adds its own', (page, { scope, group, part }) => {
-    const file = join(bos, `.${page}`, 'page.tsx');
-    expect(readFileSync(file, 'utf8')).toContain(`<PageMessages page="${page}">`);
-    expect([...clientNamespaces([file], PART)]).toContain(`${group}.${part}`);
-    // No other page of the scope shows them, since its layout leaves them out.
-    const others = routeFiles(join(bos, `.${scope}`)).filter((other) => other !== file);
-    for (const other of others) {
-      expect([...clientNamespaces([other], PART)], other).not.toContain(`${group}.${part}`);
-    }
-  });
-
-  it('join the words of the group their layout sent', () => {
-    expect(
-      addWords(
-        { leads: { add: 'Add lead' }, nav: { home: 'Home' } },
-        { leads: { new: { a: 'A' } } },
-      ),
-    ).toEqual({ leads: { add: 'Add lead', new: { a: 'A' } }, nav: { home: 'Home' } });
   });
 });
 

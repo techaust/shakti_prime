@@ -391,6 +391,7 @@ interface IncidentRecord {
   hasPhone: boolean;
   phoneEmptiedAt: string | Date | null;
   phoneTakenBack: boolean;
+  phonePersonId: string | null;
 }
 
 const INCIDENT_SELECT = sql`
@@ -404,6 +405,7 @@ const INCIDENT_SELECT = sql`
   (i.phone_emptied_at is null
    and exists (select 1 from mobile_devices d
                 where d.id = i.mobile_device_id and d.empty_asked_at is null)) as "phoneTakenBack",
+  (select d.user_id from mobile_devices d where d.id = i.mobile_device_id) as "phonePersonId",
   (i.closed_at is null and i.board_notified_at is null and i.board_due_at < pg_catalog.now()) as "boardLate",
   (i.closed_at is null and i.people_notified_at is null and i.people_due_at < pg_catalog.now()) as "peopleLate",
   coalesce((select json_agg(json_build_object(
@@ -428,7 +430,13 @@ function incident(r: IncidentRecord): PrivacyIncidentDto {
     peopleLate: r.peopleLate,
     steps: r.steps.map((s) => ({ at: new Date(s.at).toISOString(), by: s.by, note: s.note })),
     closedAt: iso(r.closedAt),
-    phone: r.hasPhone ? { emptiedAt: iso(r.phoneEmptiedAt), takenBack: r.phoneTakenBack } : null,
+    phone: r.hasPhone
+      ? {
+          emptiedAt: iso(r.phoneEmptiedAt),
+          takenBack: r.phoneTakenBack,
+          personId: r.phonePersonId,
+        }
+      : null,
   });
 }
 
@@ -490,7 +498,7 @@ export async function getIncidentPhone(ctx: Ctx, rawInput: unknown): Promise<Inc
   checkPermission(ctx.principal, 'privacy.write', 'entity');
   checkPermission(ctx.principal, 'field.device.revoke', 'entity');
   const [r] = (await ctx.tx.execute(sql`
-    select d.id, p.display_name as person, d.name, d.last_seen_at as "lastSeenAt",
+    select d.id, d.user_id as "personId", p.display_name as person, d.name, d.last_seen_at as "lastSeenAt",
            d.commands_waiting as changes, d.photos_waiting as photos,
            d.status_reported_at as "reportedAt", d.empty_asked_at as "emptyAskedAt",
            d.emptied_at as "emptiedAt",
@@ -512,6 +520,7 @@ export async function getIncidentPhone(ctx: Ctx, rawInput: unknown): Promise<Inc
      where d.id = ${input.phoneId}::uuid`)) as unknown as
     | {
         id: string;
+        personId: string;
         person: string;
         name: string | null;
         lastSeenAt: string | Date | null;
@@ -535,6 +544,7 @@ export async function getIncidentPhone(ctx: Ctx, rawInput: unknown): Promise<Inc
   }
   return IncidentPhoneDto.parse({
     id: r.id,
+    personId: r.personId,
     person: r.person,
     name: r.name,
     lastSeenAt: iso(r.lastSeenAt),

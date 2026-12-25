@@ -14,7 +14,6 @@ import en from '../../messages/en.json';
 
 // jsdom lays nothing out, so it reports no boxes; the dialogs return focus only to what is shown.
 Element.prototype.getClientRects = () => [new DOMRect(0, 0, 1, 1)] as unknown as DOMRectList;
-
 // Nor does it scroll.
 Element.prototype.scrollIntoView = () => undefined;
 // Nor does it tell when a box changes size, which none does here.
@@ -52,6 +51,9 @@ export async function mount(screen: ReactNode): Promise<void> {
     root.render(words(screen));
   });
 }
+
+/** Draws the mounted screen again with other details, as its page does when they change. */
+export const again = (screen: ReactNode): Promise<void> => acted(() => root?.render(words(screen)));
 
 /** Shows the server's page first, does `early` before React takes it over, then lets it. */
 export async function mountAfter(screen: ReactNode, early: () => void): Promise<void> {

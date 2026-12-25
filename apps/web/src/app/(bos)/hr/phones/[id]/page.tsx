@@ -6,7 +6,6 @@ import { listMobileDevices, listPhonePeople } from '../../../../../actions/field
 import { ReadFailed } from '../../../../../components/screens/read-failed';
 import { Page } from '../../../../../components/shell/page';
 import { PersonPhones } from '../../../../../components/users/person-phones';
-import { PageMessages } from '../../../../../i18n/client-messages';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
 import { firstFailure } from '../../../../../screens/result';
@@ -53,13 +52,11 @@ export default async function PersonPhonesPage({ params }: { params: Promise<{ i
       back={back}
       width="detail"
     >
-      <PageMessages page="/hr/phones/[id]">
-        <PersonPhones
-          name={person.name}
-          data={phones.ok ? phones.data : undefined}
-          failure={firstFailure(phones)}
-        />
-      </PageMessages>
+      <PersonPhones
+        name={person.name}
+        data={phones.ok ? phones.data : undefined}
+        failure={firstFailure(phones)}
+      />
     </Page>
   );
 }

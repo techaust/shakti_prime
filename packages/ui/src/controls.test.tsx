@@ -71,10 +71,10 @@ describe('Toaster', () => {
 describe('EmptyState', () => {
   it('says one sentence and offers at most one action', () => {
     const html = renderToStaticMarkup(
-      <EmptyState message="No leads yet." action={<a href="/leads/new">Add a lead</a>} />,
+      <EmptyState message="No leads yet." action={<a href="/new-lead">Add a lead</a>} />,
     );
     expect(html).toContain('<p class="text-text-muted max-w-sm">No leads yet.</p>');
-    expect(html).toContain('<a href="/leads/new">Add a lead</a>');
+    expect(html).toContain('<a href="/new-lead">Add a lead</a>');
     expect(html).toContain('border-dashed');
   });
 

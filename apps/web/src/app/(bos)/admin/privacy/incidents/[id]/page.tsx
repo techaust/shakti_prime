@@ -3,12 +3,13 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { getPrivacyIncident } from '../../../../../../actions/privacy';
-import { PrivacyIncidentScreen } from '../../../../../../components/privacy/privacy-incidents-screen';
-import { FailureMessage } from '../../../../../../components/screens/failure';
+import { PrivacyIncidentScreen } from '../../../../../../components/privacy/privacy-incident-screen';
+import { FailedRead } from '../../../../../../components/integrations/failed-read';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../../screens/access';
 import { companyParam } from '../../../../../../screens/customers';
+import { privacyIncidentsHref } from '../../../../../../screens/privacy';
 import { firstFailure } from '../../../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -42,8 +43,12 @@ export default async function PrivacyIncidentPage({
   if (!incident.ok) {
     const t = await getTranslations('privacy.incidents');
     return (
-      <Page title={t('title')} width="detail">
-        <FailureMessage failure={firstFailure(incident)} />
+      <Page
+        title={t('title')}
+        back={{ href: privacyIncidentsHref(entityId), label: t('back') }}
+        width="detail"
+      >
+        <FailedRead failure={firstFailure(incident)} />
       </Page>
     );
   }
@@ -52,6 +57,7 @@ export default async function PrivacyIncidentPage({
       incident={incident.data}
       company={companyNames(access)[entityId] ?? ''}
       canWrite={hasGrant(principal.permissions, 'privacy.write', 'entity')}
+      opensPhones={hasGrant(principal.permissions, 'field.device.revoke', 'entity')}
     />
   );
 }

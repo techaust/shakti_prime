@@ -292,6 +292,94 @@ describe('agent_configs', () => {
     ).toMatch(/permission denied|keeps its agent/);
   });
 
+  it('who stopped an agent and when is the database’s to say, whatever the writer sends', async () => {
+    const id = newId();
+    made.configs.push(id);
+    await runAs(
+      gm,
+      sql`insert into agent_configs (id, agent, entity_id, enabled, created_by, stopped_at, stopped_by)
+          values (${id}, 'agent:concierge', 1, false, ${gm.id}, '2020-01-01', ${executive.id})`,
+    );
+    const stop = async () => {
+      const [r] = await asMigrator(
+        (m) => m<{ at: Date | null; by: string | null }[]>`
+          select stopped_at as at, stopped_by as by from agent_configs where id = ${id}`,
+      );
+      return { by: r?.by, now: r?.at == null ? null : Date.now() - r.at.getTime() < 60_000 };
+    };
+    expect(await stop()).toEqual({ by: gm.id, now: true });
+    expect(
+      await failure(
+        runAs(
+          executive,
+          sql`update agent_configs set stopped_by = ${executive.id} where id = ${id}`,
+        ),
+      ),
+    ).toMatch(/permission denied/);
+    // Another change keeps the stop's maker; starting it again forgets it.
+    await runAs(
+      executive,
+      sql`update agent_configs set daily_spend_cap_paise = 100 where id = ${id}`,
+    );
+    expect(await stop()).toEqual({ by: gm.id, now: true });
+    await runAs(gm, sql`update agent_configs set enabled = true where id = ${id}`);
+    expect(await stop()).toEqual({ by: null, now: null });
+  });
+
+  it('when a limit was last raised is the database’s to say, and only a raise counts', async () => {
+    const id = newId();
+    made.configs.push(id);
+    await runAs(
+      executive,
+      sql`insert into agent_configs (id, agent, entity_id, daily_spend_cap_paise, created_by, limit_raised_at)
+          values (${id}, 'agent:concierge', 3, 500, ${executive.id}, '2020-01-01')`,
+    );
+    const raised = async () => {
+      const [r] = await asMigrator(
+        (m) => m<{ at: Date | null }[]>`
+          select limit_raised_at as at from agent_configs where id = ${id}`,
+      );
+      return r?.at?.getTime() ?? null;
+    };
+    const set = (change: SQL) =>
+      runAs(executive, sql`update agent_configs set ${change} where id = ${id}`);
+    const first = await raised();
+    expect(Math.abs(Date.now() - (first ?? 0))).toBeLessThan(60_000);
+    expect(await failure(set(sql`limit_raised_at = now()`))).toMatch(/permission denied/);
+    await set(sql`daily_spend_cap_paise = 400`);
+    await set(sql`autonomy = 'suggest'`);
+    expect(await raised()).toBe(first);
+    await set(sql`daily_spend_cap_paise = 600`);
+    const second = await raised();
+    expect(second).toBeGreaterThan(first ?? 0);
+    // Taken away and given again: each is a limit that no longer holds as it did.
+    await set(sql`daily_spend_cap_paise = null`);
+    expect(await raised()).toBeGreaterThan(second ?? 0);
+  });
+
+  it('tells an agent control alone which group limits are spent, and never an amount', async () => {
+    const spent = (who: Principal) => runAs(who, sql`select app.agent_group_limits_spent() as a`);
+    for (const role of [
+      'accounts',
+      'tele_caller_cc',
+      'system:workers',
+      'agent:concierge',
+    ] as const) {
+      expect(await failure(spent(principalFor(role))), role).toMatch(/agents\.killswitch/);
+    }
+    expect(await failure(withoutContext(sql`select app.agent_group_limits_spent()`))).toMatch(
+      /agents\.killswitch|denied/,
+    );
+    const answer = (await spent(principalFor('executive', [1]))) as unknown as { a: unknown }[];
+    const names = answer[0]?.a as string[];
+    expect(Array.isArray(names) && names.every((n) => /^agent:[a-z]+$/.test(n))).toBe(true);
+    const [grant] = await withoutContext<Record<string, boolean>>(sql`
+      select has_function_privilege('public', 'app.agent_group_limits_spent()', 'execute') as pub,
+             has_function_privilege('readonly_reporter', 'app.agent_group_limits_spent()', 'execute') as reporter,
+             has_function_privilege('app_reader', 'app.agent_group_limits_spent()', 'execute') as reader`);
+    expect(grant).toEqual({ pub: false, reporter: false, reader: true });
+  });
+
   it('a setting for the group needs a request for every company', async () => {
     const narrowed = principalFor('executive', [1], { id: executive.id });
     expect(

@@ -64,6 +64,14 @@ export const SIGNED_IN_ROLES = [
     entityIds: [3],
     twoFactor: false,
   },
+  // The tele-caller whose leads fill the first page of the list, which is weighed (FULL_LEADS).
+  {
+    key: 'fullListCaller',
+    name: 'Sunita Kanwar',
+    roleKey: 'tele_caller_cc',
+    entityIds: [4],
+    twoFactor: false,
+  },
   // The snapshot company's own team, for the screenshots of the home pages, Targets and the
   // notification centre (SNAPSHOT_TEAM): synthetic people in a company only the seed writes to, so
   // the figures they show are the seed's alone.
@@ -448,6 +456,13 @@ export const SNAPSHOT_LEADS = [
 ] as const;
 
 /**
+ * The leads of the tele-caller whose list fills its first page (`e2e/setup/full-leads.ts`), so the
+ * weight of `/leads` is checked with as many leads as a page ever holds, and one more, so the page
+ * offers the rest. In RCREF, where no journey reads a list of leads.
+ */
+export const FULL_LEADS = { entityId: 4, perPage: 50, count: 51 } as const;
+
+/**
  * The update held back in the snapshot company (Integration health), made once with a fixed id
  * and never sent again by a journey, so the page's screenshot shows the same row every run.
  */
@@ -572,7 +587,7 @@ export const KILL_SWITCH = {
  */
 export const AUTONOMY = {
   company: { entityId: 4, name: 'RCREF' },
-  agent: 'Caller Co-pilot',
+  agent: 'Call notes',
   action: 'Record details the customer gave',
   demoted: 'Add a follow-up task',
   project: 'desktop-light',
@@ -861,6 +876,21 @@ export function emailFor(key: string): string {
 
 /** What the seed hands the specs. */
 // HR1 people and leave
+/**
+ * Whose sign-in the night closed, per project (person-leaves.spec.ts), written by the seed
+ * (`e2e/setup/person-leaves.ts`): RCREF has each back on its staff list since, and each has a role in
+ * the other company too, which RCREF's screens never name. Names for the journeys alone.
+ */
+export const PERSON_LEAVES_JOURNEY = {
+  company: { entityId: 4, name: 'RCREF' },
+  other: { entityId: 2, name: 'Shakti Motor Pumps' },
+  closed: {
+    'desktop-light': 'Hukum Chand Sharma',
+    'desktop-dark': 'Omprakash Sain',
+    phone: 'Rameshwar Dayal',
+  },
+} as const satisfies { closed: Record<ProjectName, string> } & Record<string, unknown>;
+
 /**
  * HR1's journeys (hr.spec.ts), written by the seed (`e2e/setup/hr.ts`): the tele-caller on company
  * 1's staff, reporting to the team lead, who asks for leave that the team lead approves; per

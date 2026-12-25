@@ -16,12 +16,15 @@ import {
   createTestExecutive,
   createTestPrincipal,
   createTestUser,
+  principalFor,
   testTag,
   withoutIds,
   testPhoneAsRead,
 } from '@shakti/db/testing';
 import {
+  createEmployee,
   createSignInGuard,
+  deactivateEmployee,
   emptyMobileDevice,
   executeCommand,
   executeQuery,
@@ -30,6 +33,8 @@ import {
   memoryKeyValue,
   memoryLogger,
   memoryMailer,
+  reactivateUser,
+  reinstateEmployee,
   resetTwoFactor,
   resolvePrincipalFromGrants,
   revokeMobileDevice,
@@ -67,6 +72,7 @@ import {
 import { TURNSTILE_HEADER } from '../src/auth/turnstile';
 import { scrubEvent } from '../src/observability/sentry-scrub';
 import type { Env } from '../src/realtime/keys';
+import { runCloseLeftSignIns } from '../src/workers/hr/left-sign-ins';
 
 // The field app's sign-in on real Postgres (auth_service and app_user), through the app's one
 // Better Auth instance, with in-memory Redis and mail and stubbed Turnstile and breached-password
@@ -1262,6 +1268,116 @@ describe('a person’s phones are signed out with their website sessions', () =>
       userId: signedIn.user.id,
     });
     await expectSignedOut(signedIn, 'suspended');
+  });
+
+  // docs/03-roadmap-appendix/phase5.md §6.4, with the setting as it stands.
+  it('in the night after their last day and not before, until they are put back and let in', async () => {
+    const admin = await createTestUser([
+      { entityId: 1, roleKey: 'hr_admin' },
+      { entityId: 3, roleKey: 'hr_admin' },
+    ]);
+    const hr = principalFor('hr_admin', [1, 3], { id: admin.id });
+    const exec = await createTestExecutive();
+    /** Days in India from today. */
+    const day = (offset: number) =>
+      new Date(Date.now() + 330 * 60_000 + offset * 86_400_000).toISOString().slice(0, 10);
+    const onStaff = async (userId: string, entityId: number, leftOn: string | null) => {
+      const { id } = await executeCommand(hr, {}, createEmployee, {
+        entityId,
+        userId,
+        name: `Night ${testTag(8)}`,
+        joinedOn: '2024-04-01',
+      });
+      if (leftOn !== null) await executeCommand(hr, {}, deactivateEmployee, { id, leftOn });
+      return id;
+    };
+    const onWeb = async (user: { email: string }) => {
+      const web = new Headers({ [TURNSTILE_HEADER]: 'ok', 'x-forwarded-for': nextAddress() });
+      const session = await auth.api.signInEmail({
+        body: { email: user.email, password: PASSWORD },
+        headers: web,
+        returnHeaders: true,
+      });
+      web.set('cookie', cookieHeader(session.headers));
+      return web;
+    };
+    /** Who the open browser belongs to now, by the next thing it asks. */
+    const asksOnWeb = async (web: Headers) =>
+      (await resolveSessionPrincipal(web, undefined, { auth, keyValue, now: () => clock }))
+        ?.principal?.id;
+    /** The night's run, again while somebody else on this database waits for a turn. */
+    const night = async () => {
+      const forget = (userId: string) => invalidatePrincipal(keyValue, userId);
+      while ((await runCloseLeftSignIns({ forget })) > 0);
+    };
+
+    const both: Parameters<typeof engineerOnPhone>[0] = [
+      { entityId: 1, roleKey: 'field_engineer' },
+      { entityId: 3, roleKey: 'field_engineer' },
+    ];
+    const gone = await engineerOnPhone();
+    const record = await onStaff(gone.user.id, 1, day(-1));
+    const today = await engineerOnPhone();
+    await onStaff(today.user.id, 1, day(0));
+    const elsewhere = await engineerOnPhone(both);
+    await onStaff(elsewhere.user.id, 1, day(-1));
+    const second = await onStaff(elsewhere.user.id, 3, day(0));
+    const executive = await person([{ entityId: 1, roleKey: 'executive' }]);
+    await onStaff(executive.id, 1, day(-1));
+    const web = {
+      gone: await onWeb(gone.user),
+      today: await onWeb(today.user),
+      elsewhere: await onWeb(elsewhere.user),
+    };
+    await onWeb(executive);
+    expect(await asksOnWeb(web.gone)).toBe(gone.user.id);
+
+    await night();
+    // Out of the open browser, the phone and every new way in.
+    expect(await asksOnWeb(web.gone)).toBeUndefined();
+    await expectSignedOut(gone, 'suspended');
+    await expect(onWeb(gone.user)).rejects.toThrow();
+    expect((await signIn(gone.user.email)).status).toBe(401);
+    // Still in: whose last day is today, there or at another company.
+    for (const [who, open] of [
+      [today, web.today],
+      [elsewhere, web.elsewhere],
+    ] as const) {
+      expect(await asksOnWeb(open)).toBe(who.user.id);
+      expect((await me(who.tokens.accessToken)).status).toBe(200);
+      expect((await signIn(who.user.email)).status).toBe(200);
+    }
+    const executiveNow = await asMigrator(
+      (m) => m`select u.status, count(*) filter (where s.revoked_at is null)::int as open
+                 from users u join sessions s on s.user_id = u.id
+                where u.id = ${executive.id} group by u.status`,
+    );
+    expect(executiveNow).toMatchObject([{ status: 'active' }]);
+    expect(executiveNow[0]?.open).toBeGreaterThan(0);
+
+    // The last of the two companies is over as well.
+    await asMigrator((m) => m`update employees set left_on = ${day(-1)} where id = ${second}`);
+    await night();
+    expect(await asksOnWeb(web.elsewhere)).toBeUndefined();
+    await expectSignedOut(elsewhere, 'suspended');
+    expect(await asksOnWeb(web.today)).toBe(today.user.id);
+
+    // Back on the staff list they wait for an Executive; then they sign in, and the next night
+    // leaves them.
+    await executeCommand(hr, {}, reinstateEmployee, {
+      id: record,
+      backFrom: day(0),
+      reason: 'marked by mistake',
+    });
+    expect((await signIn(gone.user.email)).status).toBe(401);
+    await executeCommand(exec, { entityIds: exec.entityIds }, reactivateUser, {
+      userId: gone.user.id,
+    });
+    const back = await onWeb(gone.user);
+    expect((await signIn(gone.user.email)).status).toBe(200);
+    await night();
+    expect(await asksOnWeb(back)).toBe(gone.user.id);
+    expect(await asksOnWeb(web.gone)).toBeUndefined();
   });
 });
 

@@ -62,7 +62,7 @@ test.describe('as the Lead Converter who owns the leads', () => {
       page.getByRole('heading', { name: `Quote for ${lead.name}`, level: 1 }),
     ).toBeVisible();
     await expect(
-      page.getByText("Filled in from the Sizing and Quote agent's suggestion.", { exact: false }),
+      page.getByText("Filled in from the assistant's draft quote.", { exact: false }),
     ).toBeVisible();
     const items = page.getByLabel('Item or kit');
     await expect(items).toHaveCount(2);

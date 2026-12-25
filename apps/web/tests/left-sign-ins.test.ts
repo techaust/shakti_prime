@@ -32,6 +32,11 @@ afterEach(() => {
   settings.signInAfterLeaving = before;
 });
 
+/** For a test of the other setting: the platform closes nothing, and the Executives are told. */
+const tellOnly = () => {
+  settings.signInAfterLeaving = 'tell';
+};
+
 /** A person of the company who left long ago and can still sign in. */
 async function gone(entityId: number): Promise<TestUser> {
   const user = await createTestUser([{ entityId, roleKey: 'store_manager' }], { password: true });
@@ -56,6 +61,7 @@ const statusOf = async (id: string) => {
 
 describe('the night run that closes the sign-ins of people who left', () => {
   it('closes nobody while the Executives are only told', async () => {
+    tellOnly();
     const person = await gone(1);
     const forget = vi.fn(() => Promise.resolve());
     expect(await runCloseLeftSignIns({ forget })).toBe(0);
@@ -64,7 +70,6 @@ describe('the night run that closes the sign-ins of people who left', () => {
   });
 
   it('closes them in every company and forgets their access at once, even when the cache is away', async () => {
-    settings.signInAfterLeaving = 'close';
     const people = [await gone(1), await gone(4)];
     const forgotten: string[] = [];
     const closed = await runCloseLeftSignIns({
@@ -85,7 +90,6 @@ describe('the night run that closes the sign-ins of people who left', () => {
   });
 
   it('gives every other company its turn when one fails, and then fails the call', async () => {
-    settings.signInAfterLeaving = 'close';
     const first = await gone(1);
     const last = await gone(4);
     const turns: number[] = [];
@@ -105,6 +109,7 @@ describe('the night run that closes the sign-ins of people who left', () => {
   });
 
   it('says that somebody suspended has left while the Executives are only told, and closes nobody', async () => {
+    tellOnly();
     const suspended = await gone(1);
     const open = await gone(1);
     await asMigrator((m) => m`update users set status = 'suspended' where id = ${suspended.id}`);
@@ -114,7 +119,6 @@ describe('the night run that closes the sign-ins of people who left', () => {
   });
 
   it("runs the night's other job whatever becomes of the closing, and then fails the call", async () => {
-    settings.signInAfterLeaving = 'close';
     await gone(1);
     const job = vi.fn(() => Promise.resolve('done'));
     const broken = () => {

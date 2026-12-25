@@ -61,6 +61,7 @@ import { ensureDocumentJourneys } from './documents';
 import { ensureDocumentCollectionJourneys } from './document-collection';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
+import { ensureFullLeads } from './full-leads';
 import { ensureReconciliationJourneys } from './reconciliation';
 import { ensureTallyCheckJourneys } from './tally-checks';
 import { ensureTeamDayJourney, LONG_AGO } from './team-day';
@@ -101,6 +102,7 @@ import { ensurePrivacyJourneys } from './privacy';
 import { ensureHrJourneys } from './hr';
 // VS Home
 import { ensureHomeJourney } from './home';
+import { ensurePersonLeavesJourney } from './person-leaves';
 // F4 attendance and expense capture.
 import { ensureExpenseJourneys } from './expenses';
 // FN5 expense approval and reimbursement
@@ -161,6 +163,7 @@ import {
   HOME_JOURNEY,
   INBOX_SUGGESTIONS,
   KILL_SWITCH,
+  PERSON_LEAVES_JOURNEY,
   PROJECTS,
   REFERRAL_PARTNER,
   WALK_IN_PIN,
@@ -932,6 +935,19 @@ await ensureTeamLeadAcross({
   callers: { one: await acrossCaller('one'), two: await acrossCaller('two') },
 });
 
+progress('the people whose sign-in the night closed');
+const closedAtNight = {} as Record<ProjectName, string>;
+for (const project of PROJECTS) {
+  closedAtNight[project] = await ensureUser(
+    emailFor(`closed-at-night-${project}`),
+    PERSON_LEAVES_JOURNEY.closed[project],
+    // Not the role whose holders a picture counts (roles.spec.ts).
+    'accounts',
+    [PERSON_LEAVES_JOURNEY.company.entityId, PERSON_LEAVES_JOURNEY.other.entityId],
+  );
+}
+await ensurePersonLeavesJourney(closedAtNight, ids.executive ?? '');
+
 progress('the leaving callers');
 // Per project, a caller with two open leads of their own in company 1, made afresh on every run
 // (the Move all leads journey moves them away), so People always has one to move.
@@ -1009,6 +1025,9 @@ await ensureLead(
   secondCompanyLead,
   secondCompanyPhone,
 );
+
+progress('a full page of leads');
+await ensureFullLeads(ids.fullListCaller ?? '');
 
 progress('the tele-caller’s calls today');
 // Two calls the tele-caller logged today on her lead: the home page's progress counts them
@@ -1466,7 +1485,7 @@ for (const [n, entityId] of [1, 2, 3].entries()) {
 await asMigrator(
   (m) => m`delete from agent_configs
             where (agent is null or agent = 'agent:copilot')
-              and ((entity_id is null and not enabled)
+              and (((entity_id is null or agent is null) and not enabled)
                 or (action_type is not null and entity_id in (1, 2, 3)))`,
 );
 // Earlier runs' open suggestions are taken away, so every inbox starts from this run's.

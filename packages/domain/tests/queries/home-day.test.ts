@@ -10,7 +10,7 @@ import { withRequestContext } from '@shakti/db';
 import { asMigrator, closeDb, principalFor } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { unassignedLeadsSql } from '../../src/ai/chief/checks';
-import { listWaitingThreads } from '../../src/queries/messaging/whatsapp';
+import { listChatsAcross } from '../../src/queries/messaging/chats';
 import { listExpenseClaims } from '../../src/queries/finance/expense-approval';
 import { getLeaveScreen } from '../../src/queries/hr/hr';
 import { listCallQueue, listTeamQueues } from '../../src/queries/calls/call-queue';
@@ -572,9 +572,12 @@ describe('homeChatsWaiting', () => {
       const waiting = await read(who, (c) => homeChatsWaiting(c));
       expect(waiting.count).toBe(ids.length);
       expect(waiting.rows.map((r) => r.id).sort()).toEqual([...ids].sort());
-      const list = await read(who, (c) => listWaitingThreads(c, { limit: 50 }));
+      const list = await read(who, (c) =>
+        listChatsAcross(c.principal, (_, part) => part(c), { view: 'waiting', limit: 50 }),
+      );
       expect(list.items.map((i) => i.id).sort()).toEqual([...ids].sort());
-      expect(waiting.at).toBe(list.items.at(-1)?.lastInboundAt);
+      // The list of those that wait begins with the one that has waited longest.
+      expect(waiting.at).toBe(list.items[0]?.lastInboundAt);
     }
     const gm = await lists(
       d.people.general_manager,

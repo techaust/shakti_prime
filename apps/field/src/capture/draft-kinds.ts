@@ -1,5 +1,7 @@
+import { commaProblem } from '@shakti/contracts';
 import type { ChecklistAnswer } from '../jobs/job-actions';
 import type { Stroke } from '../jobs/png';
+import { numberTyped } from '../typed-number';
 import {
   claimLines,
   typedDay,
@@ -105,17 +107,11 @@ export const SURVEY_CHOICES: Readonly<Record<string, readonly string[]>> = {
   pipeMaterial: ['hdpe', 'gi'],
 };
 
-/** A number as typed, its decimal comma read as a point (`1,5`); undefined for anything else. */
-export function numberOf(typed: string): number | undefined {
-  const value = Number(typed.trim().replace(',', '.'));
-  return typed.trim() === '' || !Number.isFinite(value) ? undefined : value;
-}
-
 /** What was typed as the survey keeps it; undefined when it is no number in a number's box. */
 export function surveyAnswer(field: string, typed: string): string | number | undefined {
   return field === 'remarks' || SURVEY_CHOICES[field] !== undefined
     ? typed.trim()
-    : numberOf(typed);
+    : numberTyped(typed);
 }
 
 /** A command of the person's not sent yet. */
@@ -155,8 +151,13 @@ export function leftUnsaved(
         ...own.filter((w) => w.name === 'projects.survey.save').map((w) => w.input.answers),
       ) as Record<string, unknown>;
       const left = Object.entries(draft.value as SurveyDraft).filter(([field, typed]) => {
-        // An answer the person emptied is null in the command.
-        const answer = typed.text.trim() === '' ? null : surveyAnswer(field, typed.text);
+        // An answer the person emptied is null in the command. An app from before "30,5" was asked for
+        // again kept 30.5 of it: that save holds this box.
+        const answer =
+          typed.text.trim() === ''
+            ? null
+            : (surveyAnswer(field, typed.text) ??
+              surveyAnswer(field, commaProblem(typed.text)?.withPoint ?? ''));
         // A box that is no number, or more than the survey takes, stays typed: no command holds it.
         return answer === undefined || answer !== answers[field];
       });

@@ -10,7 +10,9 @@
 // engineer), the job sheet (the order, its projects, its entries with their sources, its vouchers
 // and its engineers), and the summary by company, segment and engineer. The Executive's summaries
 // are also timed over 100 runs each (p50, p95, longest) on both pools against NFR-01's 300 ms, a
-// number of runs whose p95 hardly moves from one reading to the next. Then each writer's lookup
+// number of runs whose p95 hardly moves from one reading to the next. The job costs page
+// (docs/runs/phase7/vs-insight.md: a year of jobs to the report's cap, the ones over budget first)
+// is explained and timed the same way, as the Executive and as Accounts. Then each writer's lookup
 // inside its trigger, as the table owner runs it: the movement's dispatch and the serial's
 // dispatch. Removes what it made at the end. Local database only (prepareDatabase refuses any
 // other host). Not part of CI.
@@ -29,6 +31,7 @@ import {
 import { fileURLToPath } from 'node:url';
 import { sql, type SQL } from 'drizzle-orm';
 import { getJobCost, listJobCosts, readJobCostSummary } from '../../src/queries/finance/job-costs';
+import { readJobCostsAgainstBudget } from '../../src/queries/reports/index';
 import { removeLeads, seedOrders, seedOwners, timed } from './finance-volume';
 
 const COMPANIES = [1, 2, 3, 4];
@@ -302,6 +305,19 @@ async function main(): Promise<void> {
       const label = `the summary of every company by ${by} (Executive)`;
       await explainQuery(label, exec, reader, summary);
       await timed(label, exec, reader, summary);
+    }
+  }
+
+  // The job costs page: the variance report's own statements, ordered and counted in code.
+  const page = (ctx: RequestContext) =>
+    readJobCostsAgainstBudget(ctx, { entityId: 1, period: 'dates', filters: period });
+  for (const [who, name] of [
+    [exec, 'Executive'],
+    [accounts, 'Accounts'],
+  ] as const) {
+    await explainQuery(`the job costs page, a year to the cap (${name})`, who, false, page);
+    for (const reader of [false, true]) {
+      await timed(`the job costs page, a year to the cap (${name})`, who, reader, page);
     }
   }
 

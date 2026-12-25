@@ -28,8 +28,9 @@ import {
   toast,
   type ReturnFocusTo,
 } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useState, type ChangeEvent, type ReactNode, type SyntheticEvent } from 'react';
 import {
   answerPrivacyRequest,
   closePrivacyIncident,
@@ -44,11 +45,12 @@ import {
 } from '../../actions/privacy';
 import { PRIVACY_REQUEST_KINDS, PRIVACY_SUBJECT_KINDS } from '../../screens/contract-values';
 import { localFromIso } from '../../screens/customers';
-import { formatDateTime } from '../../screens/format';
 import { instantFromLocal } from '../../screens/privacy';
+import { formatDateTime, formatPhone } from '../../screens/format';
 import { istToday } from '../../screens/ist';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
+import { useAsRead } from '../screens/use-as-read';
 import { useCommand, useQuery } from '../screens/use-command';
 import type { Chosen } from './erasure-choices';
 import type { EraseQuestion } from './erasure-section';
@@ -601,8 +603,29 @@ export function ContactDialog({
 }: DialogProps & { entityId: number; company: string; contact: PrivacyContactDto | null }) {
   const t = useTranslations('privacy.dialogs');
   const { run, pending, failure } = useCommand(setPrivacyContact);
-  const { fieldError, formFailure } = useFieldFailure(failure, ['name', 'email', 'phone']);
+  // As it was when the form was opened: the page behind may be read again meanwhile.
+  const [opened] = useState(() => ({
+    name: contact?.name ?? null,
+    email: contact?.email ?? null,
+    phone: contact?.phone ?? null,
+  }));
+  const { seen, changed, otherFailure } = useAsRead(opened, failure, {
+    name: { label: t('contactName'), show: (name) => name },
+    email: { label: t('contactEmail'), show: (email) => email },
+    phone: { label: t('contactPhone'), show: (phone) => formatPhone(phone ?? '') },
+  });
+  const { fieldError, formFailure } = useFieldFailure(otherFailure, ['name', 'email', 'phone']);
   const [problem, setProblem] = useState<'name' | 'email' | 'phone' | undefined>();
+  // A box nobody typed in shows what was read last, so a colleague's change is not put back.
+  const [typed, setTyped] = useState<Partial<Record<'name' | 'email' | 'phone', string>>>({});
+  const box = (field: 'name' | 'email' | 'phone') => ({
+    name: field,
+    value: typed[field] ?? seen[field] ?? '',
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      const { value } = event.currentTarget;
+      setTyped((all) => ({ ...all, [field]: value }));
+    },
+  });
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -624,7 +647,7 @@ export function ContactDialog({
       return;
     }
     setProblem(undefined);
-    run({ entityId, name, email, phone }, () => {
+    run({ entityId, name, email, phone, seen }, () => {
       toast.success(t('contactSaved'));
       onSaved();
     });
@@ -642,34 +665,23 @@ export function ContactDialog({
           label={t('contactName')}
           error={problem === 'name' ? t('contactNameInvalid') : fieldError('name')}
         >
-          <Input name="name" defaultValue={contact?.name} maxLength={120} autoComplete="off" />
+          <Input {...box('name')} maxLength={120} autoComplete="off" />
         </Field>
         <Field
           id="contact-email"
           label={t('contactEmail')}
           error={problem === 'email' ? t('contactEmailInvalid') : fieldError('email')}
         >
-          <Input
-            name="email"
-            type="email"
-            defaultValue={contact?.email}
-            maxLength={254}
-            autoComplete="off"
-          />
+          <Input {...box('email')} type="email" maxLength={254} autoComplete="off" />
         </Field>
         <Field
           id="contact-phone"
           label={t('contactPhone')}
           error={problem === 'phone' ? t('contactPhoneInvalid') : fieldError('phone')}
         >
-          <Input
-            name="phone"
-            type="tel"
-            defaultValue={contact?.phone}
-            maxLength={20}
-            autoComplete="off"
-          />
+          <Input {...box('phone')} type="tel" maxLength={20} autoComplete="off" />
         </Field>
+        {changed === undefined ? null : <ChangedFacts {...changed} />}
         <FailureMessage failure={formFailure} />
         <Footer pending={pending} submit={t('contactSubmit')} onClose={onClose} />
       </form>

@@ -15,6 +15,7 @@ import {
   TagDto,
   TaskDto,
   type ActivityDto as Activity,
+  type ActivityType,
   type CustomerPageDto,
   type MyTaskPageDto,
   type PermissionKey,
@@ -324,7 +325,12 @@ const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}
  * lead's rows with the lead, a customer's own with the customer (never to an agent through a
  * lead, 0057).
  */
-export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<TimelinePageDto> {
+export async function listTimeline(
+  ctx: Ctx,
+  rawInput: unknown,
+  /** Only these kinds; every kind when left out. */
+  only?: readonly ActivityType[],
+): Promise<TimelinePageDto> {
   const input = parseQueryInput(ListTimelineInput, rawInput, 'crm.timeline.list');
   checkCustomerRead(ctx);
   if (!ctx.entityIds.includes(input.entityId)) {
@@ -358,6 +364,7 @@ export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<Timelin
         input.accountId === undefined
           ? eq(act.opportunityId, input.opportunityId ?? '')
           : eq(act.accountId, input.accountId),
+        only === undefined ? undefined : inArray(act.type, [...only]),
         after === undefined
           ? undefined
           : sql`(${act.createdAt}, ${act.id}) < (${after.t}::text::timestamptz, ${after.id}::uuid)`,

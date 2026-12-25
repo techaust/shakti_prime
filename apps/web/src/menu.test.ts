@@ -117,7 +117,7 @@ const SIZES: Record<StaffRoleKey, { entries: number; pins: MenuEntryKey[]; lines
     lines: 13,
   },
   sales_team_lead: { entries: 16, pins: ['leads', 'calling', 'targets'], lines: 10 },
-  store_manager: { entries: 16, pins: ['customers', 'converting', 'quotes', 'stock'], lines: 10 },
+  store_manager: { entries: 16, pins: ['customers', 'converting', 'quotes', 'stock'], lines: 11 },
   inventory_manager: { entries: 12, pins: ['dispatch', 'stock', 'purchaseOrders'], lines: 10 },
   tele_caller_lc: { entries: 11, pins: ['converting', 'messages', 'quotes', 'orders'], lines: 10 },
   tele_caller_cc: { entries: 8, pins: ['calling', 'leads', 'messages', 'customers'], lines: 10 },
@@ -233,7 +233,7 @@ describe('the menu of each role, with the grants it is given at first', () => {
   it('gives Reports and the settings to the roles whose grants open them', () => {
     const having = (part: 'reports' | 'settings') =>
       STAFF_ROLE_KEYS.filter((role) => menuOf(role)[part] !== undefined).sort();
-    expect(having('reports')).toEqual(roles('E G TL IM PM AC HR').sort());
+    expect(having('reports')).toEqual(roles('E G TL SM IM PM AC HR').sort());
     expect(having('settings')).toEqual(roles('E G AC HR').sort());
   });
 
