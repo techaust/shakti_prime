@@ -24,6 +24,8 @@ export const bookVisit = defineCommand({
   auditWhen: 'changed',
   async handler(ctx, input) {
     const proposed = await ctx.run(proposeSlot, input);
+    // The proposal held the booking to what its form showed, or was refused for it.
+    ctx.heldToPage?.();
     return ctx.run(confirmSlot, {
       entityId: proposed.entityId,
       slotId: proposed.id,

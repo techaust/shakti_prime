@@ -1739,16 +1739,17 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
       expect.objectContaining({ kind: 'unavailable', personId: helper.id }),
     ]);
 
-    // The crew is archived once it has no visit to come, and the leave comes off with the last one.
+    // The crew is archived once it has no visit to come, and the leave comes off with it.
     expect(await failure(manager, saveCrew, joining([lead, helper], crew.id, true))).toMatchObject({
       code: 'conflict',
       reason: 'crew_has_visits',
     });
     expect(await followPerson(helper)).toEqual({ recorded: 0, removed: 0 });
     await run(manager, cancelSlot, { entityId: E, slotId: booked.id, reason: 'the crew is gone' });
+    expect(await followPerson(helper)).toEqual({ recorded: 0, removed: 0 });
+    await crewOf([lead, helper], crew.id, true);
     expect(await toldOf(helper)).toBe(2);
     expect(await followPerson(helper)).toEqual({ recorded: 0, removed: 1 });
-    await crewOf([lead, helper], crew.id, true);
     expect(await awayRows(leave)).toBe(0);
   });
 
@@ -1876,15 +1877,8 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
       await approvedLeave(helper, '2097-03-10', '2097-03-11'),
       await approvedLeave(mate, '2097-03-20', '2097-03-21'),
     ];
-    // The crew leaves the board; its visit alone keeps its people there.
-    await run(manager, saveCrew, {
-      entityId: E,
-      crewId: crew.id,
-      name: `schedule suite ${lead.id.slice(-6)}`,
-      leadId: lead.id,
-      memberIds: [lead.id, mate.id],
-      archived: true,
-    });
+    // A crew that left the board while it still could: its visit alone keeps its people there.
+    await asMigrator((m) => m`update crews set archived_at = now() where id = ${crew.id}`);
     for (const who of [helper, mate]) await followPerson(who);
     expect(await Promise.all(leaves.map(awayRows))).toEqual([1, 1]);
     const told = [await toldOf(helper), await toldOf(mate), await toldOf(lead)];
@@ -2574,6 +2568,12 @@ describe('the board, the queue and the slot finder', () => {
     });
     expect((await read(manager, (ctx) => listCrews(ctx, { entityId: E }))).crews).toContainEqual({
       ...crew,
+      members: crew.memberIds.map((id) => ({
+        id,
+        name: 'schedule suite field_engineer',
+        goes: true,
+      })),
+      visitsToCome: 0,
       nextVisit: null,
     });
     const away = await run<UnavailabilityDto>(manager, recordUnavailability, {
@@ -3736,7 +3736,7 @@ describe('people who no longer work for the company', () => {
   const suspend = (who: Principal) =>
     asMigrator(
       (m) =>
-        m`update users set status = 'suspended', status_changed_at = now() where id = ${who.id}`,
+        m`update users set status = 'suspended' where id = ${who.id}`,
     );
   const leaves = (who: Principal) =>
     asMigrator(

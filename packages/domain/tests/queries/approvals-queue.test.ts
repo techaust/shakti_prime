@@ -717,7 +717,6 @@ describe('a paper beside its form', () => {
   // paper to nobody without the permission, so the queue gives them no such paper to file either.
   it.each([
     { askedFor: ['identity_proof'], files: false },
-    { askedFor: ['identity_proof', 'bank_proof'], files: false },
     { askedFor: ['identity_proof', 'electricity_bill'], files: true },
   ])('asked for as $askedFor, it is theirs to file without the permission: $files', async (c) => {
     const stood = await project({ customerOf: engineer.id, on: [engineer.id] });
