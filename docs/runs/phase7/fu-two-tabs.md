@@ -400,14 +400,24 @@ Kept true with each push. **Taken in:** `join/two` at 0d671aee7, by the merge co
 **Checks since the merge**
 | Check | On | Result |
 |---|---|---|
-| Typecheck, `web`, app and tests | 6884a2a47 | passed |
-| Typecheck, the other 11 workspaces | 71578a324 | passed |
-| Unit tests, `web` | 6884a2a47 | 6,763 passed, 4 failed; those mended and run alone since, on 9f64efde9 |
-| Build | 9f64efde9 | passed |
-| Build, `js-budget` | e1ace0f5b | built; the 11 pages of point 6 over, no other |
-| Unit tests of the other workspaces, lint, format, copy-lint, the three suites, every journey | | **not run** |
+| Typecheck, all 12 workspaces | 95f224ba2 | passed; `web` and `@shakti/domain` again on 942854bd3 |
+| Format, copy-lint, `db:generate`, `db:docs`, `machines:docs` | 95f224ba2 | passed, nothing to make |
+| Lint, whole repository | 9ef4a2d7d | 2 errors and 1 warning, mended; those three folders alone since: clean. The whole one **to be run again** |
+| Unit tests, all workspaces | 9ef4a2d7d | all passed but one of `web` (6,771 passed): `doors.test.ts` at its limit of 5 seconds, and alone it passes |
+| Suite `db` | 4f4484210 | 4,119 passed |
+| Suite `domain` | 4f4484210 | 6,057 passed, 9 failed; mended, and the four files alone since: passed. The guard had found four reads and one form new in `join/two`, each now listed with its reason |
+| Suite `web` | faab4f7ed | 1,302 passed, 32 failed, all of them tests that compared a whole answer or pressed without what `join/two` sends; mended, and the eight files alone since: 246 passed |
+| The three suites unbroken | | **not run yet** |
+| Build, `js-budget` | 942854bd3 | built; the 11 pages of point 6 over, no other |
+| Journeys, light: `two-tabs`, `teams`, `leave-guard`, `no-signal`, `settings-people` | 74b803d57 | my own pass on the new screens but for one name, mended; two of `join/two` fail, below |
+| The 42 specs and those of Leads, Customers, Sales and Returns | | **running in the light theme; the phone and dark not run yet** |
 
-**Next step:** typecheck, lint, format, copy-lint, all unit tests, the suites on 54336 (new and empty), the 42 specs with those of Leads, Customers, Sales and Returns.
+**Three things of `join/two` itself, not mended here, since the files are other slices':**
+- **The seed takes its own rows away.** `e2e/setup/home-work.ts` numbers its records with `…e2e8`, as `dispatch-gates-fixtures.ts` does, and clears by that number: the dispatch gate's orders and customers are gone after the first seeding, so `dispatch-gates.spec.ts` finds none, and a second seeding of the same database stops at a panel that is there already (`stock_serial_exists`). `home-work.ts` needs a number of its own.
+- **Two journeys look for fields that are gone:** `settings-people.spec.ts` ("Line of business" on New lead; `support/new-lead.ts` fills the new form) and `no-signal.spec.ts` ("Find a customer").
+- One line of `click-to-dial.test.ts` I made as `join/two` has it by now (f51cc1e24), so that the suite can pass here.
+
+**Next step:** the journeys in the three projects; the mends taken out once each; the three suites unbroken; the whole lint; the documents.
 
 ## Review
 

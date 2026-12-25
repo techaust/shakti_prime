@@ -546,7 +546,7 @@ test.describe('a link with no signal', () => {
     await context.setOffline(false);
     const openBox = page.getByRole('button', { name: 'Find a customer, order or screen' }).first();
     await openBox.click();
-    const typed = page.getByRole('combobox');
+    const typed = page.getByRole('dialog').getByRole('combobox');
     await typed.fill('Customers');
     await expect(page.getByRole('option', { name: 'Customers', exact: true })).toBeVisible();
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
