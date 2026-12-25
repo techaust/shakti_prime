@@ -462,6 +462,24 @@ describe('a form opened for company 1, whose page was drawn again with a record 
   });
 });
 
+it('a form that names a company it was not opened for is refused before anything is looked up', async () => {
+  // Both companies are in view, so nothing else than what the form was opened for stands in the way;
+  // without the comparison the answer would be that there is no such lead there.
+  const name = 'crm.lead.qualification.set';
+  const command = registry[name];
+  if (command === undefined) throw new Error(`no command ${name}`);
+  const send = (openedFor: number[]) =>
+    executeCommand(
+      viewing(2, command, [1, 2]),
+      { requestId: newId() },
+      command,
+      { ...(FORMS[name] as object), entityId: 2 },
+      { openedFor },
+    ).catch(answerOf);
+  expect(await send([1])).toBe('forbidden:company_changed');
+  expect(await send([1, 2])).toMatch(/^not_found:/);
+});
+
 describe('a command that takes its company from the request', () => {
   it('stands here with what keeps it right', () => {
     const places = [...scanCommandWrites().commands.values()].flatMap((w) => [...w.companies]);

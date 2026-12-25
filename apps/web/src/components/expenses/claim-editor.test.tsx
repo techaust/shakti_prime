@@ -18,7 +18,7 @@ const actions = vi.hoisted(() => ({
 vi.mock('../../actions/expenses', () => actions);
 vi.mock('../../actions/files', () => ({}));
 const sendFile = vi.hoisted(() => vi.fn());
-vi.mock('../files/send-file', () => ({ sendFile }));
+vi.mock('../files/send-file', () => ({ useSendFile: () => sendFile }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 
 const id = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;

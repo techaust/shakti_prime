@@ -31,7 +31,7 @@ export function InViewOnly({
   return (
     <>
       {same ? null : (
-        <div aria-busy className="flex flex-col gap-6">
+        <div aria-busy data-company-wait className="flex flex-col gap-6">
           <div className="bg-surface-3 h-8 w-48 animate-pulse rounded-sm motion-reduce:animate-none" />
           <div className="bg-surface-3 h-40 animate-pulse rounded-sm motion-reduce:animate-none" />
         </div>

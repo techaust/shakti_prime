@@ -31,14 +31,12 @@ import { sortInput, toListSort } from '../screens/list-sort';
 import { useQuery } from '../screens/use-command';
 import { useGridView } from '../screens/use-grid-view';
 import { ViewsMenu } from '../screens/views-menu';
+import { MoveLeadsForm, moveLeadsCompanies, useMoveLeadsNotice } from './move-leads';
 import { PhonesSheet } from './phones-sheet';
 import { SessionsSheet } from './sessions-sheet';
 import {
   InviteForm,
   LiftLockForm,
-  MoveLeadsForm,
-  moveLeadsCompanies,
-  useMoveLeadsNotice,
   ReactivateForm,
   ResetAuthenticatorForm,
   RolesForm,

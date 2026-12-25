@@ -32,6 +32,7 @@ import {
   type PaletteSection,
   type SearchReach,
 } from '../../screens/palette';
+import { useNoSignal } from '../screens/no-signal';
 import { leavePage } from './leave-page';
 import { MenuIcon } from './menu-icon';
 import type { ShellNavEntry } from './nav-entry';
@@ -123,6 +124,7 @@ export function ShellPalette({
   const t = useTranslations('shell');
   const navLabel = useTranslations('nav');
   const router = useRouter();
+  const noSignal = useNoSignal();
   const [query, setQuery] = useState('');
   const [answer, setAnswer] = useState<Answer | undefined>();
 
@@ -183,8 +185,10 @@ export function ShellPalette({
       id: entry.id,
       icon: iconOf(entry, iconSprite),
       onSelect: () => {
-        leavePage(() => {
-          router.push(entry.href);
+        leavePage((stayed) => {
+          // A link of the page is held by `NoSignalGuard`; this one goes by itself.
+          if (noSignal()) stayed();
+          else router.push(entry.href);
         });
       },
     };

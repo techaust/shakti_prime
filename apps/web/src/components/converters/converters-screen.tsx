@@ -24,7 +24,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { saveCallerProfile } from '../../actions/handover';
-import { MoveLeadsForm, useMoveLeadsNotice } from '../users/user-dialogs';
+import { MoveLeadsForm, useMoveLeadsNotice } from '../users/move-leads';
 import { CUSTOMER_LANGUAGES, SEGMENTS } from '../../screens/contract-values';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';

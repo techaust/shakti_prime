@@ -180,6 +180,206 @@ test.describe('two tabs in two companies', () => {
   });
 });
 
+/**
+ * Follows the tab frame by frame, however often it is loaded again: whether a lead of the second
+ * company ever stood under the first one's name, and whether a page waited for its company.
+ */
+async function watchNames(page: Page) {
+  await page.addInitScript((first) => {
+    const look = () => {
+      const main = document.querySelector('main');
+      const named = document.querySelector(`header [aria-label^="Showing ${first}"]`) !== null;
+      // The seed gives the second company this lead, with a number of its own on every run.
+      if (named && /Ramesh Choudhary \d{6}/.test(main?.innerText ?? '')) {
+        sessionStorage.setItem('two names', 'seen');
+      }
+      if (main?.querySelector('[data-company-wait]')) sessionStorage.setItem('wait', 'seen');
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }, FIRST);
+  return (what: 'two names' | 'wait') =>
+    page.evaluate((key) => sessionStorage.getItem(key) === 'seen', what);
+}
+
+const viewLink = (page: Page, name: 'List' | 'Board') =>
+  page.getByRole('main').getByRole('link', { name, exact: true });
+const secondLead = (page: Page) => page.getByText(/^Ramesh Choudhary \d{6}$/).first();
+
+test.describe('a page that comes for the company of the other tab', () => {
+  test.use(signedInAs('teamLead'));
+
+  /** This tab shows the first company and knows nothing of the other tab, which chose the second. */
+  async function behind(page: Page, other: Page) {
+    await deaf(page);
+    const seen = await watchNames(page);
+    await page.goto('/leads');
+    await showCompany(page, FIRST);
+    await page.goto('/leads');
+    await hydrated(viewLink(page, 'Board'));
+    await page.waitForLoadState('networkidle');
+    await other.goto('/leads');
+    await showCompany(other, SECOND);
+    await expect(shows(page, FIRST)).toBeVisible();
+    return seen;
+  }
+
+  test('is not shown under the name of the old one: the tab follows', async ({ page, context }) => {
+    const seen = await behind(page, await context.newPage());
+    await viewLink(page, 'Board').click();
+    await expect(shows(page, SECOND)).toBeVisible();
+    await expect(page).toHaveURL(/\/leads\/board/);
+    await expect(secondLead(page)).toBeVisible();
+    expect(await seen('two names')).toBe(false);
+    expect(await seen('wait')).toBe(true);
+
+    // Back, to a page this tab had read for the first company.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/leads(\?.*)?$/);
+    await expect(secondLead(page)).toBeVisible();
+    await expect(shows(page, SECOND)).toBeVisible();
+    expect(await seen('two names')).toBe(false);
+  });
+
+  test('is not shown on a slow line either, however long the way there takes', async ({
+    page,
+    context,
+  }) => {
+    test.slow();
+    const seen = await behind(page, await context.newPage());
+    await page.route('**/leads/board**', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 2_500));
+      await route.continue();
+    });
+    await viewLink(page, 'Board').click();
+    await expect(shows(page, SECOND)).toBeVisible({ timeout: 30_000 });
+    await expect(secondLead(page)).toBeVisible();
+    expect(await seen('two names')).toBe(false);
+  });
+
+  test('comes once the signal is back, when the change was heard without one', async ({
+    page,
+    context,
+  }) => {
+    const seen = await watchNames(page);
+    await page.goto('/leads');
+    await showCompany(page, FIRST);
+    await page.goto('/leads');
+    await hydrated(viewLink(page, 'Board'));
+    await page.waitForLoadState('networkidle');
+    // This tab's own questions to the server get no answer; the other tab's do.
+    let asked = 0;
+    await page.route('**/leads', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      asked += 1;
+      return route.abort();
+    });
+    const other = await context.newPage();
+    await other.goto('/leads');
+    await showCompany(other, SECOND);
+    await expect.poll(() => asked).toBeGreaterThan(0);
+    await expect(shows(page, FIRST)).toBeVisible();
+    await page.unroute('**/leads');
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await expect(shows(page, SECOND)).toBeVisible();
+    expect(await seen('two names')).toBe(false);
+  });
+});
+
+test('an ordinary press of a link waits for nothing and loads no page again', async ({
+  browser,
+}) => {
+  // Somebody of two companies, and somebody of one.
+  for (const role of ['teamLead', 'gm'] as const) {
+    const context = await browser.newContext(signedInAs(role));
+    const page = await context.newPage();
+    const seen = await watchNames(page);
+    await page.goto('/leads');
+    await hydrated(viewLink(page, 'Board'));
+    await page.evaluate(() => {
+      document.documentElement.setAttribute('data-same-page', '');
+    });
+    for (const [name, at] of [
+      ['Board', /\/leads\/board/],
+      ['List', /\/leads(\?.*)?$/],
+      ['Board', /\/leads\/board/],
+    ] as const) {
+      await viewLink(page, name).click();
+      await expect(page).toHaveURL(at);
+      await expect(viewLink(page, name)).toHaveAttribute('aria-current', 'page');
+    }
+    await page.goBack();
+    await expect(page).toHaveURL(/\/leads(\?.*)?$/);
+    await expect(viewLink(page, 'List')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('html[data-same-page]')).toHaveCount(1);
+    expect(await seen('wait')).toBe(false);
+    await context.close();
+  }
+});
+
+test.describe('a file on its way', () => {
+  test.use(signedInAs('executive'));
+
+  test('is work in hand: the tab asks, and the file arrives', async ({ page, context }) => {
+    test.slow();
+    await page.goto('/imports/new');
+    await showCompany(page, FIRST);
+    await page.goto('/imports/new');
+    let send: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      send = resolve;
+    });
+    await page.route('**/*', async (route) => {
+      if (route.request().method() === 'PUT') await held;
+      await route.continue();
+    });
+    const input = await hydrated(page.locator('input[type="file"]'));
+    const name = `two-tabs-${String(Date.now())}.csv`;
+    await input.setInputFiles({
+      name,
+      mimeType: 'text/csv',
+      buffer: Buffer.from(`Name,Mobile,Village\nGeeta Devi,9${name.slice(-13, -4)},Ajmer\n`),
+    });
+    await expect(page.getByRole('progressbar')).toBeVisible();
+
+    const other = await context.newPage();
+    await other.goto('/leads');
+    await showCompany(other, SECOND);
+    const asks = question(page, SECOND);
+    await expect(asks).toBeVisible();
+    await asks.getByRole('button', { name: 'Go on here' }).click();
+    await expect(asks).toBeHidden();
+    await expect(page.getByRole('progressbar')).toBeVisible();
+    send();
+    await expect(shows(page, FIRST)).toBeVisible();
+    await expect(page.getByRole('progressbar')).toHaveCount(0);
+    await expect(page.getByText(/^Uploaded\.|^Checking|^Import of /).first()).toBeVisible();
+  });
+});
+
+test.describe('a question to the assistant', () => {
+  test.use(signedInAs('executive'));
+
+  test('refused in a tab that did not hear leads to the way on', async ({ page, context }) => {
+    await deaf(page);
+    await page.goto('/ask');
+    await showCompany(page, FIRST);
+    await page.goto('/ask');
+    const box = await hydrated(page.getByLabel('Your question'));
+    await box.fill('How many open leads are there?');
+    const other = await context.newPage();
+    await other.goto('/leads');
+    await showCompany(other, SECOND);
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    const asks = question(page, SECOND);
+    await expect(asks).toBeVisible();
+    await expect(page.getByText(CHANGED)).toBeVisible();
+    await expect(box).toHaveValue('How many open leads are there?');
+  });
+});
+
 test.describe('the help panel over two companies', () => {
   // Not the person of `help.spec.ts`: each may send only so much feedback a day.
   test.use(signedInAs('executive'));
@@ -309,6 +509,18 @@ test.describe('a link with no signal', () => {
     await link.click();
     await expect(page.getByText('You have no signal.')).toBeVisible();
     await expect(page).toHaveURL(/\/leads(\?.*)?$/);
+    await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
+    // The search box goes by itself, with no link to hold.
+    await context.setOffline(false);
+    const openBox = page.getByRole('button', { name: /^Search or go to/ }).first();
+    await openBox.click();
+    const typed = page.getByRole('combobox');
+    await typed.fill('Customers');
+    await expect(page.getByRole('option', { name: 'Customers', exact: true })).toBeVisible();
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
+    await context.setOffline(true);
+    await page.getByRole('option', { name: 'Customers', exact: true }).click();
+    await expect(page.getByText('You have no signal.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
     await context.setOffline(false);
     await link.click();

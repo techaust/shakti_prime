@@ -194,6 +194,20 @@ describe('a tab with nothing in hand', () => {
     await tab.leave();
   });
 
+  it('finds out when Back brings its page as it stood, and not when a page is loaded', async () => {
+    const tab = await openTab(1);
+    await tab.otherTabChooses(2, false);
+    const shown = (persisted: boolean) =>
+      tab.act(() => {
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
+      });
+    await shown(false);
+    expect(browser.looks).toBe(0);
+    await shown(true);
+    expect(tab.opened).toHaveLength(1);
+    await tab.leave();
+  });
+
   it('stays when the company is still its own, and when nobody answers', async () => {
     const tab = await openTab(1);
     await tab.otherTabChooses(1);
