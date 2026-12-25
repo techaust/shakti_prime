@@ -6,7 +6,6 @@ import {
   asOutboxPublisher,
   asPrincipal,
   closeDb,
-  createTestExecutive,
   createTestPrincipal,
   createTestTeam,
   createTestUser,
@@ -51,7 +50,7 @@ const name = (label: string) => `${label} ${RUN} ${testTag(4)}`;
 
 let exec: Principal;
 beforeAll(async () => {
-  exec = await createTestExecutive();
+  exec = await createTestPrincipal('executive');
 });
 
 function run<T = unknown>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
@@ -205,7 +204,7 @@ describe('admin.team.create, rename and archive', () => {
 
   it('refuses a team of a company outside the request, and one that is not there', async () => {
     const team = await newTeam(E);
-    const narrowed = await createTestExecutive([OTHER]);
+    const narrowed = await createTestPrincipal('executive', [OTHER]);
     expect(await failed(run(narrowed, createTeam, { entityId: E, name: name('Outside') }))).toEqual(
       { code: 'forbidden', reason: 'team_outside_scope' },
     );

@@ -1,6 +1,8 @@
 import {
   expect,
   expectNoAxeViolations,
+  hydrated,
+  projectName,
   rowOf,
   signedInAs,
   snap,
@@ -57,21 +59,25 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
       page,
     }) => {
       await page.goto('/home');
-      await expect(page.getByRole('heading', { name: /^Welcome, / })).toBeVisible();
+      // The title counts the late calls in the team, or says "Today" when none is.
       await expect(
-        page.getByRole('heading', { name: 'Your team', level: 2, exact: true }),
+        page.getByRole('heading', { name: /^\d+ late calls? in your team$|^Today$/, level: 1 }),
       ).toBeVisible();
       await expect(
-        page.getByText('No target is set for the team. Set one on the Targets page.'),
+        page.getByRole('heading', { name: 'Callers', level: 2, exact: true }),
       ).toBeVisible();
-      const board = tableOrCards(page, /^Work done in your team, ranked by Calls/);
+      await expect(page.getByText('No target is set for the team yet.').first()).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Set targets' })).toHaveAttribute(
+        'href',
+        '/targets',
+      );
+      const board = tableOrCards(page, 'Work done in your team, Today').first();
       const row = rowOf(board, /Neha Saini/);
       await expect(row).toBeVisible();
       await expect(row).toContainText('of 40');
-      await expect(
-        page.getByRole('heading', { name: 'Queues of your team', level: 2 }),
-      ).toBeVisible();
-      await expect(tableOrCards(page, 'Team queues')).toBeVisible();
+      // The queues stand in the same table: the late calls and what waits, beside what was done.
+      await expect(board).toContainText('Late calls');
+      await expect(board).toContainText('Waiting');
       await expectNoAxeViolations(page);
       // The counts change with what other journeys saved, and with no fixed table layout a wider
       // count moves the column heads too, so both tables are masked whole, heads and cells; the
@@ -79,20 +85,24 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
       // masked whole the same way.
       await snap(page, 'home-team-lead', {
         mask: [
+          page.getByRole('heading', { level: 1 }),
           page.getByRole('table'),
           board,
-          tableOrCards(page, 'Team queues'),
-          page.locator('main dl dd'),
+          page.getByRole('list', { name: 'What waits for you' }),
+          page.getByRole('group', { name: 'Today, hour by hour' }),
+          page.getByText(/\b20\d\d\b/),
           page.locator('time'),
         ],
       });
 
       // The week and the month are one click away.
-      await page.getByRole('link', { name: 'This week' }).click();
+      await hydrated(page.getByRole('radio', { name: 'This week' }));
+      await page
+        .getByRole('group', { name: 'Period' })
+        .getByText('This week', { exact: true })
+        .click();
       await expect(page).toHaveURL(/period=week/);
-      await expect(
-        tableOrCards(page, /^Work done in your team, ranked by Calls for This week/),
-      ).toBeVisible();
+      await expect(tableOrCards(page, 'Work done in your team, This week').first()).toBeVisible();
     });
   });
 
@@ -101,39 +111,33 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
 
     test('sees the target with the progress of the calls logged today', async ({ page }) => {
       await page.goto('/home');
-      await expect(page.getByRole('heading', { name: 'Your calls', level: 2 })).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Your targets', level: 2 })).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Today', level: 3 })).toBeVisible();
-      const meter = page.getByRole('progressbar', { name: /^Calls: \d+ of 40$/ });
-      await expect(meter).toBeVisible();
+      const targets = page.getByRole('region', { name: 'Your target today' });
+      await expect(targets).toBeVisible();
+      const calls = targets.getByRole('listitem').filter({ hasText: 'Calls' });
+      await expect(calls.getByText(/^\d+ of 40$/)).toBeVisible();
       // The two calls the seed logged today, and any a calling journey saved; the bar stops at full
       // once the day's calls pass the target, as they do on a database several runs have used.
-      // The label and the bar are read together, since a calling journey may save a call between.
+      // The words and the bar are read together, since a calling journey may save a call between.
       const read = () =>
-        meter.evaluate((el) => ({
-          label: el.getAttribute('aria-label') ?? '',
-          now: el.getAttribute('aria-valuenow') ?? '',
+        calls.evaluate((el) => ({
+          done: Number(/(\d+) of 40/.exec(el.textContent)?.[1] ?? '-1'),
+          bar: Number.parseFloat(
+            el.querySelector<HTMLElement>('[aria-hidden] [style*="width"]')?.style.width ?? '-1',
+          ),
         }));
-      const { label } = await read();
-      expect(Number(/: (\d+) of/.exec(label)?.[1] ?? '-1')).toBeGreaterThanOrEqual(2);
-      await expect
-        .poll(async () => {
-          const { label: seen, now } = await read();
-          const done = Number(/: (\d+) of/.exec(seen)?.[1] ?? '-1');
-          return now === String(Math.min(100, Math.round((done / 40) * 100)));
-        })
-        .toBe(true);
-      await expect(
-        page.getByText('Your team lead sets your targets', { exact: false }),
-      ).toHaveCount(0);
+      const { done, bar } = await read();
+      expect(done).toBeGreaterThanOrEqual(2);
+      expect(Math.abs(bar - Math.min(100, (done / 40) * 100))).toBeLessThanOrEqual(1);
+      await expect(page.getByText('No target is set for you yet', { exact: false })).toHaveCount(0);
       await expectNoAxeViolations(page);
       await snap(page, 'home-caller-with-target', {
         // The count of calls includes any a calling journey saved, so it is masked with the bar.
         mask: [
-          page.locator('main dl'),
-          page.getByRole('progressbar'),
-          page.locator('time'),
-          page.getByText(/ of 40$/),
+          page.getByRole('heading', { level: 1 }),
+          page.getByRole('list', { name: 'What waits for you' }),
+          page.getByRole('group', { name: 'Today, hour by hour' }),
+          targets.getByRole('list'),
+          page.getByText(/\b20\d\d\b/),
         ],
       });
     });
@@ -156,12 +160,11 @@ test.describe('the lead of a team people joined and left this month', () => {
   test('sees each person’s work in the team, and the day they came or left', async ({ page }) => {
     const { here, joined, left, passing, back } = TEAM_DAY_JOURNEY.people;
     await page.goto('/home?period=month&metric=calls');
-    const heading = page.getByRole('heading', { name: `Targets of ${TEAM_DAY_JOURNEY.team}` });
-    await expect(heading).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Team target this month' })).toBeVisible();
     await expect(
       page.getByText("Each person's figures here are for the time they were in this team."),
     ).toBeVisible();
-    const board = tableOrCards(page, /^Work done in your team, ranked by Calls for This month/);
+    const board = tableOrCards(page, 'Work done in your team, This month');
     const date = String.raw`\d{2}-\d{2}-\d{4}`;
     for (const [name, words] of [
       [joined, `Joined on ${date}`],
@@ -179,7 +182,12 @@ test.describe('the lead of a team people joined and left this month', () => {
       [passing, '1'],
       [back, '2'],
     ] as const) {
-      await expect(rowOf(board, name).locator('td, dd').nth(1)).toHaveText(calls);
+      // The first figure of the table's row, and the one at the right of a phone's.
+      await expect(
+        rowOf(board, name)
+          .locator(projectName() === 'phone' ? '.phone-end dd' : 'td')
+          .first(),
+      ).toHaveText(calls);
     }
     await expect(rowOf(board, here)).not.toContainText(new RegExp(date));
     // No target is set in this team: said of who is in it now, and nothing of one of who left.
@@ -192,7 +200,11 @@ test.describe('the lead of a team people joined and left this month', () => {
     await expectNoAxeViolations(page);
     // The dates are this month's, and the queues wait on the hour of the day.
     await snap(page, 'home-team-changed', {
-      mask: [page.getByText(new RegExp(date)), tableOrCards(page, 'Team queues')],
+      mask: [
+        page.getByText(new RegExp(date)),
+        page.getByRole('list', { name: 'What waits for you' }),
+        page.getByRole('group', { name: 'Today, hour by hour' }),
+      ],
     });
   });
 });
@@ -202,16 +214,21 @@ test.describe('a caller in no team', () => {
 
   test('is told in plain words why none is set, and who can help', async ({ page }) => {
     await page.goto('/home');
-    await expect(page.getByRole('heading', { name: 'Your targets', level: 2 })).toBeVisible();
+    const targets = page.getByRole('region', { name: 'Your target today' });
     await expect(
-      page.getByText(
+      targets.getByText(
         'No target can be set for you until you are in a team. Ask an Executive to add you to one.',
       ),
     ).toBeVisible();
-    await expect(page.getByRole('progressbar')).toHaveCount(0);
+    await expect(targets.getByText(/ of \d/)).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'home-caller-no-target', {
-      mask: [page.locator('main dl'), page.locator('time')],
+      mask: [
+        page.getByText(/\b20\d\d\b/),
+        // Home's day and its lines tell the hour the seed ran.
+        page.getByRole('group', { name: 'Today, hour by hour' }),
+        page.getByText(/ at \d\d:\d\d\.$/),
+      ],
     });
   });
 });
@@ -220,7 +237,7 @@ test.describe('the General Manager’s home', () => {
   test.use(signedInAs('gm'));
 
   test('shows the first-call limits and the pipeline by stage', async ({ page }) => {
-    await page.goto('/home');
+    await page.goto('/home?view=figures');
     await expect(page.getByRole('heading', { name: 'First calls', level: 2 })).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Open leads by stage', level: 2 }),
@@ -270,7 +287,7 @@ test.describe('the Executive’s home', () => {
   test('shows quotes and orders per company and for the group, the pipeline and margin on jobs', async ({
     page,
   }) => {
-    await page.goto('/home');
+    await page.goto('/home?view=figures');
     await expect(page.getByRole('heading', { name: 'Quotes and orders', level: 2 })).toBeVisible();
     const table = tableOrCards(page, 'Quotes and orders by company');
     await expect(rowOf(table, 'All companies')).toBeVisible();
@@ -318,14 +335,15 @@ test.describe('the snapshot company’s tele-caller with a target', () => {
 
   test('sees the progress of the calls logged today', async ({ page }) => {
     await page.goto('/home');
-    await expect(page.getByRole('heading', { name: 'Your targets', level: 2 })).toBeVisible();
-    const meter = page.getByRole('progressbar', {
-      name: `Calls: ${String(SNAPSHOT_TEAM.callsToday)} of ${String(SNAPSHOT_TEAM.dailyCallTarget)}`,
-    });
-    await expect(meter).toBeVisible();
+    const targets = page.getByRole('region', { name: 'Your target today' });
+    await expect(
+      targets.getByText(
+        `${String(SNAPSHOT_TEAM.callsToday)} of ${String(SNAPSHOT_TEAM.dailyCallTarget)}`,
+      ),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'home-caller-progress', {
-      mask: [page.getByText(/\b20\d\d\b/), page.locator('time')],
+      mask: [page.getByText(/\b20\d\d\b/), page.getByText(/^Now /)],
     });
   });
 });
@@ -334,7 +352,7 @@ test.describe('the snapshot company’s General Manager', () => {
   test.use(signedInAs('snapshotManager'));
 
   test('sees the first-call limits and the pipeline of the company', async ({ page }) => {
-    await page.goto('/home');
+    await page.goto('/home?view=figures');
     await expect(page.getByRole('heading', { name: 'First calls', level: 2 })).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Open leads by stage', level: 2 }),
@@ -352,7 +370,7 @@ test.describe('the snapshot company’s Executive', () => {
   test('sees the quotes, the orders, the pipeline and the margin on jobs of the company', async ({
     page,
   }) => {
-    await page.goto('/home');
+    await page.goto('/home?view=figures');
     await expect(page.getByRole('heading', { name: 'Quotes and orders', level: 2 })).toBeVisible();
     await expect(tableOrCards(page, 'Quotes and orders by company')).toBeVisible();
     await expect(

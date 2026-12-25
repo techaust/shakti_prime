@@ -81,7 +81,6 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `hr.workingDaysPerMonth` | 26 |
 | `hr.graceMinutes` | 10 |
 | `hr.halfDayUnderHours` | 4 |
-| `hr.signInAfterLeaving` | tell |
 | `hr.missingCheckOut` | half_day |
 | `hr.leaveTypes` | none |
 | `hr.holidays` | none |

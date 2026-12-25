@@ -3,34 +3,37 @@
 import {
   AdjustLeaveInput,
   CancelLeaveInput,
-  CancelLeavingInput,
   CreateEmployeeInput,
   DeactivateEmployeeInput,
   DecideLeaveInput,
-  EmployeeLeavingInput,
   GetEmployeeInput,
   HrChoicesInput,
+  LeavePreviewInput,
   LeaveWithdrawalInput,
   ListEmployeesInput,
   ListHolidaysInput,
   ListLeaveTypesInput,
   ListShiftsInput,
-  PersonStandingInput,
-  ReinstateEmployeeInput,
+  ReadDaysOffInput,
+  ReadLeaveAwayInput,
+  ReadLeaveRequestInput,
   RequestLeaveInput,
   SetHolidayInput,
   SetLeaveTypeInput,
   SetShiftInput,
   UpdateEmployeeInput,
   WithdrawLeaveInput,
+  type DaysOffDto,
   type EmployeeDto,
-  type EmployeeLeavingDto,
   type EmployeePageDto,
   type EmployeeSheetDto,
   type HolidayDto,
   type HolidayListDto,
   type HrChoicesDto,
+  type LeaveAwayDto,
+  type LeaveDecisionDto,
   type LeaveMovementDto,
+  type LeavePreviewDto,
   type LeaveDecidedDto,
   type LeaveRequestDto,
   type LeaveScreenDto,
@@ -38,9 +41,6 @@ import {
   type LeaveTypeListDto,
   type LeaveWithdrawalDto,
   type LeaveWithdrawnDto,
-  type LeftSignInsDto,
-  type NightClosedDto,
-  type PersonStandingDto,
   type ShiftDto,
   type ShiftListDto,
 } from '@shakti/contracts';
@@ -48,7 +48,6 @@ import {
   adjustLeave as adjustLeaveCommand,
   approveLeave as approveLeaveCommand,
   cancelLeave as cancelLeaveCommand,
-  cancelLeaving as cancelLeavingCommand,
   createEmployee as createEmployeeCommand,
   deactivateEmployee as deactivateEmployeeCommand,
   executeCommand,
@@ -60,12 +59,11 @@ import {
   listEmployees as listEmployeesQuery,
   listHolidays as listHolidaysQuery,
   listLeaveTypes as listLeaveTypesQuery,
-  listLeftSignIns as listLeftSignInsQuery,
-  listNightClosed as listNightClosedQuery,
   listShifts as listShiftsQuery,
-  readEmployeeLeaving as readEmployeeLeavingQuery,
-  readPersonStanding as readPersonStandingQuery,
-  reinstateEmployee as reinstateEmployeeCommand,
+  readDaysOff as readDaysOffQuery,
+  readLeaveAway as readLeaveAwayQuery,
+  readLeavePreview as readLeavePreviewQuery,
+  readLeaveRequest as readLeaveRequestQuery,
   rejectLeave as rejectLeaveCommand,
   requestLeave as requestLeaveCommand,
   setHoliday as setHolidayCommand,
@@ -138,34 +136,6 @@ export async function deactivateEmployee(
     'deactivateEmployee',
     DeactivateEmployeeInput,
     deactivateEmployeeCommand,
-    rawInput,
-    idempotencyKey,
-  );
-}
-
-/** A last day that is not over yet is taken back. */
-export async function cancelLeaving(
-  rawInput: unknown,
-  idempotencyKey?: unknown,
-): Promise<ActionResult<EmployeeDto>> {
-  return hrCommand(
-    'cancelLeaving',
-    CancelLeavingInput,
-    cancelLeavingCommand,
-    rawInput,
-    idempotencyKey,
-  );
-}
-
-/** The same staff record goes on, from the day the person is back. */
-export async function reinstateEmployee(
-  rawInput: unknown,
-  idempotencyKey?: unknown,
-): Promise<ActionResult<EmployeeDto>> {
-  return hrCommand(
-    'reinstateEmployee',
-    ReinstateEmployeeInput,
-    reinstateEmployeeCommand,
     rawInput,
     idempotencyKey,
   );
@@ -347,52 +317,50 @@ export async function listHolidays(rawInput: unknown): Promise<ActionResult<Holi
   });
 }
 
-/** What HR is told of a person's sign-in before it marks them as left. */
-export async function readEmployeeLeaving(
-  rawInput: unknown,
-): Promise<ActionResult<EmployeeLeavingDto>> {
-  return toResult('readEmployeeLeaving', async () => {
+/** The working days leave would take and what is then left, before it is asked for. */
+export async function readLeavePreview(rawInput: unknown): Promise<ActionResult<LeavePreviewDto>> {
+  return toResult('readLeavePreview', async () => {
     const principal = await signedIn();
-    const input = parseInput(EmployeeLeavingInput, rawInput);
+    const input = parseInput(LeavePreviewInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (ctx) => readEmployeeLeavingQuery(ctx, input), {
-      name: 'readEmployeeLeaving',
+    return executeQuery(principal, { requestId }, (ctx) => readLeavePreviewQuery(ctx, input), {
+      name: 'readLeavePreview',
     });
   });
 }
 
-/** What still stands in the name of a person who leaves or left. */
-export async function readPersonStanding(
-  rawInput: unknown,
-): Promise<ActionResult<PersonStandingDto>> {
-  return toResult('readPersonStanding', async () => {
+/** The days that are no working day for a person, for the calendar they pick leave on. */
+export async function readDaysOff(rawInput: unknown): Promise<ActionResult<DaysOffDto>> {
+  return toResult('readDaysOff', async () => {
     const principal = await signedIn();
-    const input = parseInput(PersonStandingInput, rawInput);
+    const input = parseInput(ReadDaysOffInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (ctx) => readPersonStandingQuery(ctx, input), {
-      name: 'readPersonStanding',
+    return executeQuery(principal, { requestId }, (ctx) => readDaysOffQuery(ctx, input), {
+      name: 'readDaysOff',
     });
   });
 }
 
-/** Who left and can still sign in, for whoever manages people. */
-export async function listLeftSignIns(): Promise<ActionResult<LeftSignInsDto>> {
-  return toResult('listLeftSignIns', async () => {
+/** Who is on approved leave between two days, for whoever decides leave. */
+export async function readLeaveAway(rawInput: unknown): Promise<ActionResult<LeaveAwayDto>> {
+  return toResult('readLeaveAway', async () => {
     const principal = await signedIn();
+    const input = parseInput(ReadLeaveAwayInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (ctx) => listLeftSignInsQuery(ctx), {
-      name: 'listLeftSignIns',
+    return executeQuery(principal, { requestId }, (ctx) => readLeaveAwayQuery(ctx, input), {
+      name: 'readLeaveAway',
     });
   });
 }
 
-/** Whose sign-in the last night closed because they left, for the Executives and HR. */
-export async function listNightClosed(): Promise<ActionResult<NightClosedDto[]>> {
-  return toResult('listNightClosed', async () => {
+/** One leave request, for the page it is decided on. */
+export async function readLeaveRequest(rawInput: unknown): Promise<ActionResult<LeaveDecisionDto>> {
+  return toResult('readLeaveRequest', async () => {
     const principal = await signedIn();
+    const input = parseInput(ReadLeaveRequestInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (ctx) => listNightClosedQuery(ctx), {
-      name: 'listNightClosed',
+    return executeQuery(principal, { requestId }, (ctx) => readLeaveRequestQuery(ctx, input), {
+      name: 'readLeaveRequest',
     });
   });
 }

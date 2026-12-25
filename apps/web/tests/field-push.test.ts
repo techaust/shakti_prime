@@ -12,7 +12,7 @@ import { closeOutboxDb } from '@shakti/db/outbox';
 import {
   asMigrator,
   closeDb,
-  createTestExecutive,
+  createTestPrincipal,
   createTestTeam,
   createTestUser,
   grantsForRole,
@@ -389,7 +389,7 @@ describe('every sign-out leaves the phone no token', () => {
       (m) => m<{ id: string }[]>`select id from mobile_devices
         where user_id = ${byOffice.userId} and device_id = ${byOffice.deviceId}`,
     );
-    const exec = await createTestExecutive();
+    const exec = await createTestPrincipal('executive');
     await executeCommand(exec, { entityIds: exec.entityIds }, revokeMobileDevice, { id: row?.id });
     // An account change in the office (as app_user), and a password change (as auth_service).
     await executeCommand(exec, { entityIds: exec.entityIds }, suspendUser, {
@@ -462,7 +462,7 @@ describe('no alert reaches a phone whose sign-in ended, whichever way it ended',
   async function asExecutive(
     run: (exec: Principal, all: { entityIds: readonly number[] }) => Promise<unknown>,
   ): Promise<void> {
-    const exec = await createTestExecutive();
+    const exec = await createTestPrincipal('executive');
     await run(exec, { entityIds: exec.entityIds });
   }
 

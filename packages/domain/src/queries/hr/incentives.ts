@@ -4,26 +4,32 @@ import {
   IncentiveAccrualStateSchema,
   IncentiveMonthPageDto,
   IncentiveMonthsDto,
+  IncentiveMonthSummaryDto,
   IncentiveOutcomeSchema,
+  IncentivePayeePageDto,
   IncentiveReleaseSchema,
   IncentiveRuleListDto,
   IncentiveStatementDto,
   ListIncentiveMonthInput,
   ListIncentiveMonthsInput,
+  ListIncentivePayeesInput,
   ListIncentiveRulesInput,
+  ReadIncentiveMonthSummaryInput,
   ReadIncentiveStatementInput,
   TargetMetricSchema,
   type IncentivePayeeKind,
   type IncentiveRuleDto,
   type IncentiveTotals,
+  type OwnIncentiveLinesDto,
   type Principal,
 } from '@shakti/contracts';
-import { schema, type RequestContext } from '@shakti/db';
+import { schema, type RequestContext, type RequestTx } from '@shakti/db';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPermission } from '../../command/run-command';
 import { fromPaise, toPaise } from '../../money/paise';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { previousMonth } from './attendance';
 
 /**
  * HR3's reads (docs/03-roadmap-appendix/phase5.md §8.3): the closed months, a month's payees and a
@@ -90,12 +96,16 @@ interface AccrualRow extends Record<string, unknown> {
 /**
  * Each earned or nil accrual of a company's month the reader reads, with its state now (its newest
  * row, found on `incentive_accruals_movement_unique`). `payeeAfter` keeps to payees after it, and
- * `payee` to one. Exported so the plans can be read (`tests/spike/incentives-explain.ts`).
+ * `payee` to one and `kind` to the people or the partners. Exported so the plans can be read (`tests/spike/incentives-explain.ts`).
  */
 export function monthAccrualsSql(
   entityId: number,
   month: string,
-  filter: { payeeAfter?: string; payee?: { kind: IncentivePayeeKind; id: string } },
+  filter: {
+    payeeAfter?: string;
+    payee?: { kind: IncentivePayeeKind; id: string };
+    kind?: IncentivePayeeKind;
+  },
 ) {
   const payee = sql`coalesce(a.user_id, a.partner_id)`;
   const after = filter.payeeAfter === undefined ? sql`` : sql`and ${payee} > ${filter.payeeAfter}`;
@@ -105,14 +115,21 @@ export function monthAccrualsSql(
       : filter.payee.kind === 'person'
         ? sql`and a.user_id = ${filter.payee.id}`
         : sql`and a.partner_id = ${filter.payee.id}`;
+  const kind =
+    filter.kind === undefined
+      ? sql``
+      : filter.kind === 'person'
+        ? sql`and a.user_id is not null`
+        : sql`and a.partner_id is not null`;
   return sql`
     select a.id, case when a.user_id is null then 'partner' else 'person' end as kind,
            ${payee} as payee, a.amount::text as amount, a.outcome,
+           a.rule_id, a.sales_order_id as order_id,
            coalesce((select x.state from incentive_accruals x
                       where x.accrual_id = a.id order by x.seq desc limit 1), a.state) as state
       from incentive_accruals a
      where a.entity_id = ${entityId} and a.month = ${monthStart(month)}::date
-       and a.kind = 'accrue' ${after} ${one}`;
+       and a.kind = 'accrue' ${after} ${one} ${kind}`;
 }
 
 /** What a payee's accruals come to: earned (not cancelled), released, waiting, withdrawn. */
@@ -219,6 +236,230 @@ export async function listIncentiveMonth(
         ? encodeCursor({ payee: last.payee })
         : null,
   });
+}
+
+interface PayeeSums {
+  kind: IncentivePayeeKind;
+  payee: string;
+  outcome: string;
+  state: string;
+  /** Released when HR confirms the month, not by an order's payment. */
+  on_confirm: boolean;
+  amount: string;
+}
+
+/** A month's accruals added up by payee, outcome, state and what releases them. */
+async function monthSums(
+  ctx: QueryContext,
+  entityId: number,
+  month: string,
+  kind?: IncentivePayeeKind,
+): Promise<PayeeSums[]> {
+  return (await ctx.tx.execute(sql`
+    select m.kind, m.payee, m.outcome, m.state,
+           coalesce(r.release_on = 'month_confirmed', false) as on_confirm,
+           sum(m.amount::numeric)::numeric(14, 2)::text as amount
+      from (${monthAccrualsSql(entityId, month, kind === undefined ? {} : { kind })}) m
+      left join incentive_rules r on r.id = m.rule_id
+     group by m.kind, m.payee, m.outcome, m.state,
+              coalesce(r.release_on = 'month_confirmed', false)`)) as unknown as PayeeSums[];
+}
+
+/**
+ * A company's month for HR and the Executive: what everyone's accruals come to, as each statement
+ * adds them, with the month before beside it, and what confirming the month would release.
+ */
+export async function readIncentiveMonthSummary(
+  ctx: QueryContext,
+  rawInput: unknown,
+): Promise<IncentiveMonthSummaryDto> {
+  const input = parseQueryInput(
+    ReadIncentiveMonthSummaryInput,
+    rawInput,
+    'hr.incentives.month_summary',
+  );
+  requireCompany(ctx, input.entityId);
+  checkPermission(ctx.principal, 'hr.incentive.manage', 'all');
+  const before = previousMonth(input.month);
+  const c = schema.incentiveCloses;
+  const closes = await ctx.tx
+    .select({ month: c.month, confirmedAt: c.confirmedAt })
+    .from(c)
+    .where(
+      and(
+        eq(c.entityId, input.entityId),
+        inArray(c.month, [monthStart(input.month), monthStart(before)]),
+      ),
+    );
+  const closeOf = (month: string) => closes.find((x) => monthOfDate(x.month) === month);
+  const rows = await monthSums(ctx, input.entityId, input.month);
+  const payees = (kind: IncentivePayeeKind) =>
+    new Set(rows.filter((r) => r.kind === kind).map((r) => r.payee)).size;
+  const onConfirm = rows.filter(
+    (r) => r.on_confirm && r.outcome === 'earned' && r.state === 'accrued',
+  );
+  const close = closeOf(input.month);
+  return IncentiveMonthSummaryDto.parse({
+    month: input.month,
+    closed: close !== undefined,
+    confirmed: close !== undefined && close.confirmedAt !== null,
+    totals: totalsOf(rows),
+    before:
+      closeOf(before) === undefined
+        ? null
+        : { month: before, totals: totalsOf(await monthSums(ctx, input.entityId, before)) },
+    payees: { person: payees('person'), partner: payees('partner') },
+    onConfirm: {
+      people: new Set(onConfirm.map((r) => r.payee)).size,
+      amount: totalsOf(onConfirm).waiting,
+    },
+  });
+}
+
+const PayeeNameCursor = z.object({ name: z.string(), id: z.uuid() }).strict();
+
+/** What a page's payees still wait for, from the accruals not yet released. */
+async function waitsOf(
+  ctx: QueryContext,
+  entityId: number,
+  month: string,
+  kind: IncentivePayeeKind,
+  payees: readonly string[],
+): Promise<Map<string, { month: boolean; orders: Set<string>; settled: Set<string> }>> {
+  const waits = new Map(
+    payees.map((p) => [p, { month: false, orders: new Set<string>(), settled: new Set<string>() }]),
+  );
+  if (payees.length === 0) return waits;
+  // An accrual withdrawn is released again once its order is paid again, so it waits too.
+  const rows = (await ctx.tx.execute(sql`
+    with waiting as materialized (
+      select m.id, m.payee, m.order_id from (${monthAccrualsSql(entityId, month, { kind })}) m
+       where m.payee = any (${uuidArray(payees)}) and m.outcome = 'earned'
+         and m.state in ('accrued', 'withdrawn'))
+    select w.payee, w.order_id, d.release_on, d.settled_by_credit_note as settled
+      from app.incentive_accrual_details(${entityId}::smallint,
+             (select coalesce(array_agg(id), '{}') from waiting)) d
+      join waiting w on w.id = d.accrual_id`)) as unknown as {
+    payee: string;
+    order_id: string | null;
+    release_on: string | null;
+    settled: boolean;
+  }[];
+  for (const r of rows) {
+    const w = waits.get(r.payee);
+    if (w === undefined) continue;
+    if (r.release_on === 'month_confirmed') w.month = true;
+    else if (r.order_id !== null) (r.settled ? w.settled : w.orders).add(r.order_id);
+  }
+  return waits;
+}
+
+/**
+ * The people or the partners of a company's month by name, a page at a time, each with what their
+ * accruals come to and what they wait for: HR confirming the month, or so many orders still to be
+ * paid. For HR and the Executive. An order is counted, never named here nor its customer.
+ */
+export async function listIncentivePayees(
+  ctx: QueryContext,
+  rawInput: unknown,
+): Promise<IncentivePayeePageDto> {
+  const input = parseQueryInput(ListIncentivePayeesInput, rawInput, 'hr.incentives.payees');
+  requireCompany(ctx, input.entityId);
+  checkPermission(ctx.principal, 'hr.incentive.manage', 'all');
+  const sums = new Map<string, PayeeSums[]>();
+  for (const r of await monthSums(ctx, input.entityId, input.month, input.kind)) {
+    sums.set(r.payee, [...(sums.get(r.payee) ?? []), r]);
+  }
+  const ids = [...sums.keys()];
+  const names = await payeesOf(
+    ctx,
+    input.entityId,
+    input.kind === 'person' ? ids : [],
+    input.kind === 'partner' ? ids : [],
+  );
+  const wanted = input.q?.toLowerCase();
+  // By name, then id: one order on every page, whatever a payee's month comes to meanwhile.
+  const order = (a: { name: string; id: string }, b: { name: string; id: string }) =>
+    a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  const found = ids
+    .map((id) => {
+      const named = names.get(`${input.kind}:${id}`);
+      const name = named?.name ?? '';
+      return { id, name: name.toLowerCase(), shown: name, leftOn: named?.left_on ?? null };
+    })
+    .filter((p) => wanted === undefined || p.name.includes(wanted))
+    .sort(order);
+  const after =
+    input.cursor === undefined ? undefined : decodeCursor(PayeeNameCursor, input.cursor);
+  const rest = after === undefined ? found : found.filter((p) => order(p, after) > 0);
+  const page = rest.slice(0, input.limit);
+  const waits = await waitsOf(
+    ctx,
+    input.entityId,
+    input.month,
+    input.kind,
+    page.map((p) => p.id),
+  );
+  const last = page.at(-1);
+  return IncentivePayeePageDto.parse({
+    count: found.length,
+    rows: page.map((p) => {
+      const w = waits.get(p.id);
+      return {
+        id: p.id,
+        name: p.shown,
+        leftOn: p.leftOn,
+        totals: totalsOf(sums.get(p.id) ?? []),
+        waitsFor: {
+          month: w?.month ?? false,
+          orders: w?.orders.size ?? 0,
+          settled: w?.settled.size ?? 0,
+        },
+      };
+    }),
+    nextCursor:
+      rest.length > input.limit && last !== undefined
+        ? encodeCursor({ name: last.name, id: last.id })
+        : null,
+  });
+}
+
+/** Whether the caller has any line of their own in the request's companies' incentive ledger. */
+export async function readOwnIncentiveLines(ctx: QueryContext): Promise<OwnIncentiveLinesDto> {
+  requireReader(ctx.principal);
+  const a = schema.incentiveAccruals;
+  const [line] = await ctx.tx
+    .select({ id: a.id })
+    .from(a)
+    .where(and(eq(a.userId, ctx.principal.id), inArray(a.entityId, [...ctx.entityIds])))
+    .limit(1);
+  return { any: line !== undefined };
+}
+
+/**
+ * The newest closed month a person has a line in, with what it comes to, or null; for a reader of
+ * their statement (`readPersonFigures`).
+ */
+export async function newestIncentives(
+  tx: RequestTx,
+  entityId: number,
+  userId: string,
+): Promise<{ month: string; confirmed: boolean; totals: IncentiveTotals } | null> {
+  const a = schema.incentiveAccruals;
+  const c = schema.incentiveCloses;
+  const [newest] = await tx
+    .select({ month: c.month, confirmedAt: c.confirmedAt })
+    .from(a)
+    .innerJoin(c, and(eq(c.entityId, a.entityId), eq(c.month, a.month)))
+    .where(and(eq(a.userId, userId), eq(a.entityId, entityId), eq(a.kind, 'accrue')))
+    .orderBy(desc(a.month))
+    .limit(1);
+  if (newest === undefined) return null;
+  const month = monthOfDate(newest.month);
+  const rows = (await tx.execute(
+    monthAccrualsSql(entityId, month, { payee: { kind: 'person', id: userId } }),
+  )) as unknown as AccrualRow[];
+  return { month, confirmed: newest.confirmedAt !== null, totals: totalsOf(rows) };
 }
 
 const LineRow = z.object({

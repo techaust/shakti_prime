@@ -2,7 +2,6 @@ import { DomainError } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq } from 'drizzle-orm';
 import type { CommandContext } from '../command/context';
-import { onStaffSql } from './on-staff';
 
 /**
  * The caller's own employee record in a company (HR1), on the staff: what a check-in and an
@@ -22,7 +21,7 @@ export async function ownEmployee(
   const [row] = await ctx.tx
     .select({ id: e.id, entityId: e.entityId })
     .from(e)
-    .where(and(eq(e.userId, ctx.principal.id), eq(e.entityId, entityId), onStaffSql(e.leftOn)))
+    .where(and(eq(e.userId, ctx.principal.id), eq(e.entityId, entityId), eq(e.active, true)))
     .limit(1);
   if (!row) {
     throw new DomainError('forbidden', `no active employee record in company ${entityId}`, {

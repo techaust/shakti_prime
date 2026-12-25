@@ -144,12 +144,8 @@ export function PeopleScreen({
       id: 'status',
       header: t('columns.status'),
       cell: (r) => (
-        <StatusBadge tone={!r.active ? 'neutral' : r.leftOn === null ? 'success' : 'warning'}>
-          {!r.active
-            ? hr('left')
-            : r.leftOn === null
-              ? hr('onStaff')
-              : hr('leavesOn', { date: formatDate(r.leftOn) })}
+        <StatusBadge tone={r.active ? 'success' : 'neutral'}>
+          {r.active ? hr('onStaff') : hr('left')}
         </StatusBadge>
       ),
     },

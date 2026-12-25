@@ -157,8 +157,6 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
     'Work out incentives when a month closes and release them when confirmed',
   // Approved leave on the visit schedule.
   'projects.unavailability.process': 'Show approved leave as time away on the visit schedule',
-  // The sign-in of a person who left.
-  'hr.signins.close': 'Close the sign-in of a person who has left',
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({

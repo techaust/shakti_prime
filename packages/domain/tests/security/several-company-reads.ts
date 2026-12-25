@@ -102,6 +102,17 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     reason:
       'Always one company: the scope or the principal handed in is made for the company of the record, the month or the section.',
     calls: {
+      'apps/web/src/actions/home-day.ts': [
+        'homeDayLanes.parts whereAllowed, homeCallbacks, homeQuotesToday, homeTeamCallbacks, homeVisits, homeDispatches',
+        'homeOrdersMonth homeOrdersByDay',
+        'homePastDues homePastDue',
+        'homePeopleToday homePeople',
+        'homeProjectsLate',
+        'homeSteps loadConvertingBoard',
+        'homeTeamQueues listTeamQueues',
+        'homeWaiting whereAllowed',
+        'homeWeeks homeWeek',
+      ],
       'apps/web/src/actions/home.ts': [
         'homeAgents.agents homeAgents',
         'homeCaller homeCaller',
@@ -156,6 +167,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'ownPresence loadOwnPresence',
         'ownPresences loadOwnPresences',
       ],
+      'apps/web/src/actions/incentives.ts': ['readOwnIncentiveLines readOwnIncentiveLines'],
       'apps/web/src/actions/notifications.ts': [
         'noticeCount.count countNotices',
         'notificationSettings loadNotificationSettings',
@@ -363,8 +375,11 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     calls: {
       'apps/web/src/actions/attendance.ts': [
         'listAttendanceSites listAttendanceSites',
+        'listAttendanceToDecide listAttendanceToDecide',
         'listCheckInsToReview listCheckInsToReview',
         'listRegularisations listRegularisations',
+        'readAttendanceDayCounts readAttendanceDayCounts',
+        'readAttendanceDecision readAttendanceDecision',
         'readMyAttendanceMonth readMyAttendanceMonth',
         'readTeamAttendanceDay readTeamAttendanceDay',
         'readTeamAttendanceMonth readTeamAttendanceMonth',
@@ -375,19 +390,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'getLeaveScreen getLeaveScreen',
         'getLeaveWithdrawal getLeaveWithdrawal',
         'listEmployees listEmployees',
-      ],
-    },
-  },
-  {
-    word: 'no team rule',
-    reason:
-      'Who left, and what still stands in their name, is read only with grants over whole companies.',
-    calls: {
-      'apps/web/src/actions/hr.ts': [
-        'listLeftSignIns listLeftSignIns',
-        'listNightClosed listNightClosed',
-        'readEmployeeLeaving readEmployeeLeaving',
-        'readPersonStanding readPersonStanding',
+        'readDaysOff readDaysOff',
+        'readLeaveAway readLeaveAway',
+        'readLeavePreview readLeavePreview',
+        'readLeaveRequest readLeaveRequest',
       ],
     },
   },
@@ -449,7 +455,6 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'packageLabels.due packageLabelsDue',
         'replacedFiles.due retiredFilesDue',
       ],
-      'apps/web/src/workers/hr/left-sign-ins.ts': ['runCloseLeftSignIns.standing companyStanding'],
       'apps/web/src/workers/incentive-close.ts': [
         'monthsDueByQuery incentiveMonthsDue',
         'runIncentiveClose.standing companyStanding',

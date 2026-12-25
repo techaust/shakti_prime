@@ -5,7 +5,6 @@ import {
   asPrincipal,
   closeDb,
   createTestMobileDevice,
-  createTestExecutive,
   createTestPrincipal,
   createTestUser,
   SHARED_WRITE_DEFINERS,
@@ -159,7 +158,7 @@ describe('a command on a person', () => {
       (m) => m`insert into sessions (id, user_id, token, expires_at)
                values (${session}, ${person.id}, ${`shared-writes-${session}`}, now() + interval '1 day')`,
     );
-    const executive = await createTestExecutive([2]);
+    const executive = await createTestPrincipal('executive', [2]);
     const inputs: Record<string, unknown> = {
       'admin.session.revoke': { sessionId: session },
       'admin.user.invite': {

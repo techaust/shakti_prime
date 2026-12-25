@@ -135,61 +135,34 @@ export async function assertUserInScope(ctx: CommandContext, userId: string): Pr
   }
 }
 
-/**
- * How many live companies the active Executive who holds the most of them holds, across the group:
- * through a definer, since RLS shows the request's companies only. Every company while somebody
- * holds them all; an invited, suspended or gone person is not counted.
- */
-async function executiveReach(ctx: CommandContext): Promise<number> {
-  const [row] = (await ctx.tx.execute(sql`select app.executive_reach() as reach`)) as unknown as {
-    reach: number;
-  }[];
-  return row?.reach ?? 0;
+/** Active Executives across the group, through a definer: RLS shows the request's companies only. */
+async function countActiveExecutives(ctx: CommandContext): Promise<number> {
+  const [row] = (await ctx.tx.execute(
+    sql`select app.active_executive_count() as count`,
+  )) as unknown as { count: number }[];
+  return row?.count ?? 0;
 }
 
 /**
- * The one lock of every change of a sign-in or an Executive, the night's closing included, held
- * until the transaction ends. HR takes it alone when it puts a person back on the staff list; a
- * change of a person's access takes it through `lockExecutiveChanges()`.
- */
-export async function lockSignInChanges(ctx: CommandContext): Promise<void> {
-  await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtext('admin.executives'))`);
-}
-
-/**
- * Serialises every change that opens or closes a sign-in or can remove an Executive, so two
- * Executives acting on each other at once cannot both succeed (AUDIT L7). Held until the
- * transaction ends, and taken before the command reads or locks anything of a person, so two of
- * them never wait for each other. A request's rights are read when it starts: whoever waited here
- * may have been suspended or lost a company meanwhile, so the caller's own sign-in and rights are
- * read again, and refused (`own_access_changed`) when they no longer stand. Answers the
- * Executives' reach before the change, for `assertAnExecutiveRemains()`.
+ * Serialises every change that can remove an Executive, so two Executives acting on each other
+ * at once cannot both succeed (AUDIT L7). Held until the transaction ends. Answers how many
+ * active Executives there are before the change.
  */
 export async function lockExecutiveChanges(ctx: CommandContext): Promise<number> {
-  await lockSignInChanges(ctx);
-  const [caller] = (await ctx.tx.execute(
-    sql`select app.still_manages_people() as stands`,
-  )) as unknown as { stands: boolean }[];
-  if (caller?.stands !== true) {
-    throw new DomainError('forbidden', 'the caller no longer manages people in these companies', {
-      reason: 'own_access_changed',
-    });
-  }
-  return executiveReach(ctx);
+  await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtext('admin.executives'))`);
+  return countActiveExecutives(ctx);
 }
 
 /**
- * Refuses a change after which no active Executive holds as many companies as one did before: while
- * somebody holds every company, one who does must remain, since one of a single company can manage
- * nobody of the others. A change that touches no Executive passes, whatever the count, so a new
- * system, or one a company was just added to, is never stuck.
+ * Refuses a change that took the group from at least one active Executive to none. A change that
+ * touches no Executive passes, whatever the count, so a new system is never stuck.
  */
 export async function assertAnExecutiveRemains(
   ctx: CommandContext,
-  reachBefore: number,
+  executivesBefore: number,
 ): Promise<void> {
-  if ((await executiveReach(ctx)) < reachBefore) {
-    throw new DomainError('conflict', 'the change would leave no Executive of as many companies', {
+  if (executivesBefore > 0 && (await countActiveExecutives(ctx)) === 0) {
+    throw new DomainError('conflict', 'the change would leave no active Executive', {
       reason: 'last_executive',
     });
   }

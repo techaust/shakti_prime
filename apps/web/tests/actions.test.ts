@@ -5,7 +5,6 @@ import {
   asMigrator,
   asOutboxPublisher,
   closeDb,
-  createTestExecutive,
   createTestPrincipal,
   createTestTeam,
   createTestUser,
@@ -206,7 +205,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('drop the cached principal of a user whose roles change', async () => {
-    request.principal = await createTestExecutive();
+    request.principal = await createTestPrincipal('executive');
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }]);
     ok(
       await setUserRoles({
@@ -358,7 +357,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('reset a lost authenticator app, drop the cached principal and tell the user once', async () => {
-    request.principal = await createTestExecutive();
+    request.principal = await createTestPrincipal('executive');
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
       twoFactorEnabled: true,
       name: 'Meena',
@@ -387,7 +386,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('keep a reset when the notice email fails', async () => {
-    request.principal = await createTestExecutive();
+    request.principal = await createTestPrincipal('executive');
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
       twoFactorEnabled: true,
     });
@@ -407,7 +406,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('tell the user once when two resets race, and once for a form sent twice', async () => {
-    request.principal = await createTestExecutive();
+    request.principal = await createTestPrincipal('executive');
     const enrolled = async () => {
       const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
         twoFactorEnabled: true,
@@ -1002,11 +1001,9 @@ describe('command and query actions answer a result, never a thrown error (revie
   });
 
   it('suspend and reactivate a person, and lift a sign-in lock', async () => {
-    const exec = await createTestExecutive();
+    const exec = await createTestPrincipal('executive');
     request.principal = exec;
-    const target = await createTestUser([{ entityId: 1, roleKey: 'store_manager' }], {
-      password: true,
-    });
+    const target = await createTestUser([{ entityId: 1, roleKey: 'store_manager' }]);
     const suspended = ok(await suspendUser({ userId: target.id }, crypto.randomUUID()));
     expect(suspended.status).toBe('suspended');
     const back = ok(await reactivateUser({ userId: target.id }, crypto.randomUUID()));
@@ -1091,7 +1088,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     await expect(listTeamPeople({ teamId: newId() })).resolves.toEqual(refused);
     await expect(countOpenLeads({ userId: newId() })).resolves.toEqual(refused);
 
-    request.principal = await createTestExecutive();
+    request.principal = await createTestPrincipal('executive');
     const team = ok(await createTeam(wanted, crypto.randomUUID()));
     await expect(
       createTeam({ ...wanted, name: wanted.name.toUpperCase() }, crypto.randomUUID()),

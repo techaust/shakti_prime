@@ -31,7 +31,6 @@ import { dismissLateStep } from '../../actions/projects';
 import { noticeHref } from '../../screens/notices';
 import { DateTime } from '../date-time';
 import { PushToggle } from './push-toggle';
-import { formatDate } from '../../screens/format';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 
@@ -195,21 +194,6 @@ export function NotificationPanel({
   );
 }
 
-/** Who left, when, and whether their sign-in is still open as the panel is read. */
-function leftLine(
-  left: NoticeView['left'],
-  t: ReturnType<typeof useTranslations<'notifications'>>,
-): string | null {
-  if (left === null) return null;
-  const { name, leftOn, takenOff, canSignIn } = left;
-  const who = takenOff
-    ? t('leftTakenOff', { name })
-    : leftOn === null
-      ? t('leftNoDay', { name })
-      : t('leftLine', { name, date: formatDate(leftOn) });
-  return `${who} ${t(canSignIn ? 'leftOpen' : 'leftClosed')}`;
-}
-
 /** One notice: its sentence, the customer or quote it is about, when, and whether it was read. */
 function NoticeRow({
   notice,
@@ -235,7 +219,6 @@ function NoticeRow({
       : t('feedbackFrom', { name: notice.feedback.from, screen: feedbackScreen });
   const detail =
     notice.agentLine ??
-    leftLine(notice.left, t) ??
     (notice.projectNo !== null
       ? t('projectLine', { projectNo: notice.projectNo })
       : notice.orderNo !== null

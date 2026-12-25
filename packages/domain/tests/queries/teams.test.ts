@@ -9,7 +9,6 @@ import {
   asMigrator,
   asPrincipal,
   closeDb,
-  createTestExecutive,
   createTestPrincipal,
   createTestTeam,
   createTestUser,
@@ -45,7 +44,7 @@ const RUN = testTag(6);
 
 let exec: Principal;
 beforeAll(async () => {
-  exec = await createTestExecutive();
+  exec = await createTestPrincipal('executive');
 });
 
 /** The Executive looking at some companies only, as the company switcher narrows them. */

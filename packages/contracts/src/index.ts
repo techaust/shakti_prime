@@ -55,7 +55,6 @@ export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';
 export * from './hr/people';
-export * from './hr/leaving';
 export * from './hr/leave';
 export * from './hr/screens';
 // F4 attendance (docs/03-roadmap-appendix/phase4.md §8.5).
@@ -66,6 +65,8 @@ export * from './hr/incentives';
 export * from './hr/attendance-review';
 // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
 export * from './hr/salary-sheets';
+// My work and people (docs/runs/phase7/vs-people.md).
+export * from './hr/people-reads';
 export * from './numbering/document-no';
 export * from './tax/engine';
 export * from './dto/entity';
@@ -90,6 +91,7 @@ export * from './dto/sales-order';
 // An order without its prices, for whoever dispatches it.
 export * from './dto/order-without-prices';
 export * from './dto/home';
+export * from './dto/home-day';
 export * from './commands/org/update-entity';
 export * from './commands/crm/create-lead';
 export * from './commands/crm/opportunity';

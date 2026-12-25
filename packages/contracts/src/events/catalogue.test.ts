@@ -155,8 +155,6 @@ describe('the event catalogue', () => {
         // Its cancellation, a changed sign-in, and who goes on visits: the same time away.
         'hr.leave.changed',
         'hr.employee.sign_in_changed',
-        // A person marked as left who can still sign in, told to the company's Executives.
-        'hr.employee.left',
         'projects.visit_people.changed',
       ].sort(),
     );

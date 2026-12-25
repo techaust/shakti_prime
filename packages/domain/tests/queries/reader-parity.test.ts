@@ -250,6 +250,7 @@ import { listHubs } from '../../src/queries/inventory/hubs';
 // F4 expense capture
 import { getMyExpenses } from '../../src/queries/finance/expenses';
 import {
+  countExpenseClaims,
   listExpenseClaims,
   listExpenseReimbursements,
   previewExpenseReimbursement,
@@ -260,27 +261,30 @@ import {
   getEmployee,
   getHrChoices,
   getLeaveScreen,
+  readLeaveRequest,
   getLeaveWithdrawal,
   listEmployees,
   listHolidays,
   listLeaveTypes,
   listShifts,
 } from '../../src/queries/hr/hr';
-import {
-  listLeftSignIns,
-  listNightClosed,
-  readEmployeeLeaving,
-  readPersonStanding,
-} from '../../src/queries/hr/leaving';
 // HR2 attendance review
 import {
   listAttendanceSites,
   listCheckInsToReview,
   listRegularisations,
+  readAttendanceDayCounts,
   readMyAttendanceMonth,
   readTeamAttendanceDay,
   readTeamAttendanceMonth,
 } from '../../src/queries/hr/attendance';
+// My work and people
+import {
+  listAttendanceToDecide,
+  readAttendanceDecision,
+} from '../../src/queries/hr/attendance-to-decide';
+import { readDaysOff, readLeaveAway, readLeavePreview } from '../../src/queries/hr/leave-reads';
+import { listStaff, readPersonFigures } from '../../src/queries/hr/staff';
 // Q1 labels
 import { loadLabelsForPrint, resolveScannedCode } from '../../src/queries/inventory/labels';
 import {
@@ -332,16 +336,21 @@ import { quoteReadinessOf } from '../../src/queries/sales/quote-readiness';
 // FN1 proformas and payment milestones.
 import { listPaymentTerms, readOrderPayments } from '../../src/queries/finance/order-payments';
 import {
+  searchReconOrders,
   searchReconTargets,
   listLinkedVouchers,
   listReconQueue,
+  readReconVoucher,
 } from '../../src/queries/finance/reconciliation';
 // HR3 incentives
 import {
   listIncentiveMonth,
   listIncentiveMonths,
+  listIncentivePayees,
   listIncentiveRules,
+  readIncentiveMonthSummary,
   readIncentiveStatement,
+  readOwnIncentiveLines,
 } from '../../src/queries/hr/incentives';
 // HR4 the monthly sheet for the CA
 import {
@@ -353,13 +362,25 @@ import {
 } from '../../src/queries/hr/salary-sheets';
 import {
   listStockValuationChecks,
+  readMonthStockValue,
   readStockValuationHistory,
 } from '../../src/queries/finance/stock-valuation';
 // FN6 job costing.
-import { getJobCost, listJobCosts, readJobCostSummary } from '../../src/queries/finance/job-costs';
+import {
+  getJobCost,
+  listJobCosts,
+  listJobsOverBudget,
+  readJobCostSummary,
+} from '../../src/queries/finance/job-costs';
 // FN3 collections.
 import { listOrderReminders, readDueReminders } from '../../src/queries/finance/reminders';
 import { readAgeing } from '../../src/queries/finance/ageing';
+import {
+  listPaymentsDue,
+  readCustomerDues,
+  readCustomerReach,
+} from '../../src/queries/finance/payments-due';
+import { readTallyLastRead, readTallyWorkCounts } from '../../src/queries/finance/tally-work';
 import { loadProformaForPrint } from '../../src/queries/finance/proforma-print';
 // D2 dispatch
 import {
@@ -419,6 +440,15 @@ import {
   homeSalesBySegment,
   homeSlas,
 } from '../../src/queries/home/home';
+import * as homeAnswers from '../../src/queries/home/answers';
+import * as homeCalls from '../../src/queries/home/calls';
+import * as homeConverter from '../../src/queries/home/converter';
+import * as homeGoods from '../../src/queries/home/goods';
+import * as homeOrders from '../../src/queries/home/orders';
+import { homePastDue } from '../../src/queries/home/past-due';
+import { homePeople } from '../../src/queries/home/people';
+import * as homeProjects from '../../src/queries/home/projects';
+import { homeWeek } from '../../src/queries/home/week';
 // RP1a the report library.
 import {
   readAdRoi,
@@ -804,8 +834,12 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listStockValuationChecks: (ctx) => listStockValuationChecks(ctx, { entityId: 1 }),
   readStockValuationHistory: (ctx) =>
     readStockValuationHistory(ctx, { entityId: 1, month: '2090-01' }),
+  readMonthStockValue: (ctx) =>
+    readMonthStockValue(ctx, { entityId: 1, month: '2026-01' }, new Date(NOW)),
   // FN6 job costing: a fixed period, so both pools read the same jobs whatever the day.
   listJobCosts: (ctx) => listJobCosts(ctx, { entityId: 1, from: '2026-01-01', to: '2026-12-31' }),
+  listJobsOverBudget: (ctx) =>
+    listJobsOverBudget(ctx, { entityId: 1, from: '2026-01-01', to: '2026-12-31' }),
   getJobCost: (ctx) => getJobCost(ctx, { entityId: 1, orderId: newId() }),
   readJobCostSummary: (ctx) =>
     readJobCostSummary(ctx, { by: 'segment', from: '2026-01-01', to: '2026-12-31' }),
@@ -850,6 +884,13 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listOrderReminders: (ctx) => listOrderReminders(ctx, { entityId: 1, orderId: newId() }),
   readDueReminders: (ctx) => readDueReminders(ctx, { entityId: 1, today: '2098-01-01' }),
   readAgeing: (ctx) => readAgeing(ctx, { entityId: 1 }, new Date(NOW)),
+  listPaymentsDue: (ctx) =>
+    listPaymentsDue(ctx, { entityId: 1, view: 'all', q: 'farm' }, new Date(NOW)),
+  readCustomerDues: (ctx) =>
+    readCustomerDues(ctx, { entityId: 1, accountId: newId() }, new Date(NOW)),
+  readCustomerReach: (ctx) => readCustomerReach(ctx, { entityId: 1, accountIds: [NO_DEALER] }),
+  readTallyWorkCounts: (ctx) => readTallyWorkCounts(ctx, { entityId: 1 }, new Date(NOW)),
+  readTallyLastRead: (ctx) => readTallyLastRead(ctx, { entityId: 1 }),
   // RP1a the report library: each report of company 1 over a year to the clock.
   readFunnel: (ctx) => readFunnel(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }),
   // RP1b: the job-cost variance over FN6's fixed period, and a month's incentive statements.
@@ -973,6 +1014,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listLinkedVouchers: (ctx) => listLinkedVouchers(ctx, { entityId: 1, limit: 20 }),
   searchReconTargets: (ctx) =>
     searchReconTargets(ctx, { entityId: 1, number: 'SS/SO/2026-27/0001' }),
+  searchReconOrders: (ctx) => searchReconOrders(ctx, { entityId: 1, q: 'SO/20' }),
+  readReconVoucher: (ctx) => readReconVoucher(ctx, { entityId: 1, voucherId: newId() }),
   // U2: company 1's orders and receipts judged on one day on both pools, and an order, its
   // receiving and its PDF asked for an order that does not exist.
   listPurchaseOrders: (ctx) =>
@@ -985,6 +1028,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // F4 expense capture
   getMyExpenses: (ctx) => getMyExpenses(ctx),
   // FN5 expense approval and reimbursement
+  countExpenseClaims: (ctx) => countExpenseClaims(ctx, { entityId: 1 }),
   listExpenseClaims: (ctx) =>
     listExpenseClaims(ctx, { entityId: 1, view: 'waiting', cursor: null }),
   readExpenseClaim: (ctx) => readExpenseClaim(ctx, { id: newId(), entityId: 1 }),
@@ -992,10 +1036,6 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // HR1 people and leave
   listEmployees: (ctx) => listEmployees(ctx, { limit: 20, includeLeft: true }),
   getEmployee: (ctx) => getEmployee(ctx, { id: newId() }),
-  readEmployeeLeaving: (ctx) => readEmployeeLeaving(ctx, { id: newId() }),
-  readPersonStanding: (ctx) => readPersonStanding(ctx, { userId: newId() }),
-  listNightClosed: (ctx) => listNightClosed(ctx),
-  listLeftSignIns: (ctx) => listLeftSignIns(ctx),
   getHrChoices: (ctx) => getHrChoices(ctx, { entityId: 1 }),
   getLeaveScreen: (ctx) => getLeaveScreen(ctx),
   getLeaveWithdrawal: (ctx) => getLeaveWithdrawal(ctx, { id: newId(), lastDayKept: null }),
@@ -1011,6 +1051,36 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCheckInsToReview: (ctx) => listCheckInsToReview(ctx, { entityId: 1, cursor: null }),
   listRegularisations: (ctx) =>
     listRegularisations(ctx, { entityId: 1, view: 'waiting', cursor: null }),
+  // My work and people: company 1's queue, day, staff and a month never closed; a preview, a
+  // decision and a person's figures asked for someone who does not exist.
+  readAttendanceDayCounts: (ctx) =>
+    readAttendanceDayCounts(ctx, { entityId: 1, date: '2026-10-05' }, QUOTES_AT),
+  listAttendanceToDecide: (ctx) => listAttendanceToDecide(ctx, { entityId: 1, limit: 20 }),
+  readAttendanceDecision: (ctx) =>
+    readAttendanceDecision(ctx, { entityId: 1, kind: 'check_in', id: newId() }, QUOTES_AT),
+  readLeavePreview: (ctx) =>
+    readLeavePreview(ctx, {
+      employeeId: newId(),
+      leaveTypeId: newId(),
+      fromDate: '2031-03-03',
+      toDate: '2031-03-04',
+    }),
+  readDaysOff: (ctx) =>
+    readDaysOff(ctx, {
+      employeeId: newId(),
+      fromDate: '2031-03-03',
+      toDate: '2031-03-04',
+    }),
+  readLeaveRequest: (ctx) => readLeaveRequest(ctx, { id: newId() }),
+  readLeaveAway: (ctx) =>
+    readLeaveAway(ctx, { entityId: 1, fromDate: '2031-03-01', toDate: '2031-03-31' }),
+  listStaff: (ctx) => listStaff(ctx, { view: 'here', limit: 20 }, QUOTES_AT),
+  readPersonFigures: (ctx) => readPersonFigures(ctx, { employeeId: newId() }, QUOTES_AT),
+  readIncentiveMonthSummary: (ctx) =>
+    readIncentiveMonthSummary(ctx, { entityId: 1, month: '2031-03' }),
+  listIncentivePayees: (ctx) =>
+    listIncentivePayees(ctx, { entityId: 1, month: '2031-03', kind: 'person', limit: 20 }),
+  readOwnIncentiveLines: (ctx) => readOwnIncentiveLines(ctx),
   listAttendanceSites: (ctx) => listAttendanceSites(ctx, { entityId: 1 }),
   // H2 reservations and availability
   readLineAvailability: (ctx) =>
@@ -1060,6 +1130,12 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getPrivacyIncident: (ctx) => getPrivacyIncident(ctx, { entityId: 1, incidentId: newId() }),
   getPrivacyContact: (ctx) => getPrivacyContact(ctx, { entityId: 1 }),
 };
+
+/** The request narrowed to its first company, as Home asks company by company. */
+const firstCompany = (ctx: RequestContext): RequestContext => ({
+  ...ctx,
+  entityIds: ctx.entityIds.slice(0, 1),
+});
 
 /**
  * Reads the app runs whose names the export check below does not match; each still runs on both
@@ -1156,6 +1232,40 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   homeMargins: (ctx) => homeMargins(ctx, new Date(NOW)),
   homeMarginsGroup: (ctx) => homeMarginsGroup(ctx, new Date(NOW)),
   homeSlas: (ctx) => homeSlas(ctx, new Date(NOW)),
+  // Home's day: each read answers one company, so the request's first is asked.
+  homeCallbacks: (ctx) => homeCalls.homeCallbacks(firstCompany(ctx), new Date(NOW)),
+  homeLateCallbacks: (ctx) => homeCalls.homeLateCallbacks(firstCompany(ctx), {}, new Date(NOW)),
+  homeNewLeads: (ctx) => homeCalls.homeNewLeads(firstCompany(ctx), {}, new Date(NOW)),
+  homePurchaseOrdersLate: (ctx) =>
+    homeGoods.homePurchaseOrdersLate(firstCompany(ctx), {}, new Date(NOW)),
+  homeLeaveToDecide: (ctx) => homeAnswers.homeLeaveToDecide(firstCompany(ctx)),
+  homeClaimsToCheck: (ctx) => homeAnswers.homeClaimsToCheck(firstCompany(ctx)),
+  homeTeamCallbacks: (ctx) => homeCalls.homeTeamCallbacks(firstCompany(ctx), new Date(NOW)),
+  homeTeamCallsLate: (ctx) => homeCalls.homeTeamCallsLate(firstCompany(ctx), {}, new Date(NOW)),
+  homeChatsWaiting: (ctx) => homeCalls.homeChatsWaiting(firstCompany(ctx)),
+  homeLateFirstCalls: (ctx) => homeCalls.homeLateFirstCalls(firstCompany(ctx), {}, new Date(NOW)),
+  homeLeadsWithoutOwner: (ctx) => homeCalls.homeLeadsWithoutOwner(firstCompany(ctx)),
+  homeLeadsHandedOver: (ctx) =>
+    homeConverter.homeLeadsHandedOver(firstCompany(ctx), {}, new Date(NOW)),
+  homeQuotesToday: (ctx) => homeConverter.homeQuotesToday(firstCompany(ctx), {}, new Date(NOW)),
+  homeQuotesUnanswered: (ctx) =>
+    homeConverter.homeQuotesUnanswered(firstCompany(ctx), {}, new Date(NOW)),
+  homeOrdersPaymentLate: (ctx) =>
+    homeConverter.homeOrdersPaymentLate(firstCompany(ctx), {}, new Date(NOW)),
+  homeHeldOrders: (ctx) => homeOrders.homeHeldOrders(firstCompany(ctx), {}, new Date(NOW)),
+  homeOrdersByDay: (ctx) => homeOrders.homeOrdersByDay(firstCompany(ctx), new Date(NOW)),
+  homeUnpricedLists: (ctx) => homeOrders.homeUnpricedLists(firstCompany(ctx), {}, new Date(NOW)),
+  homePastDue: (ctx) => homePastDue(firstCompany(ctx), {}, new Date(NOW)),
+  homeLateProjects: (ctx) => homeProjects.homeLateProjects(firstCompany(ctx), {}, new Date(NOW)),
+  homeVisits: (ctx) => homeProjects.homeVisits(firstCompany(ctx), new Date(NOW)),
+  homeOwnVisits: (ctx) => homeProjects.homeOwnVisits(firstCompany(ctx), new Date(NOW)),
+  homeDispatches: (ctx) => homeGoods.homeDispatches(firstCompany(ctx), new Date(NOW)),
+  homeDispatchesWithoutEway: (ctx) => homeGoods.homeDispatchesWithoutEway(firstCompany(ctx)),
+  homeDispatchesToCollect: (ctx) => homeGoods.homeDispatchesToCollect(firstCompany(ctx)),
+  homePurchaseOrdersToApprove: (ctx) =>
+    homeGoods.homePurchaseOrdersToApprove(firstCompany(ctx), {}, new Date(NOW)),
+  homeWeek: (ctx) => homeWeek(firstCompany(ctx), new Date(NOW)),
+  homePeople: (ctx) => homePeople(firstCompany(ctx), {}, new Date(NOW)),
   accountQuotes: (ctx) => accountQuotes(ctx, newId(), 1, QUOTES_AT),
   accountSalesOrders: (ctx) => accountSalesOrders(ctx, newId(), 1),
   // J1: Account 360's projects and the order page's link.

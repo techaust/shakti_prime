@@ -3,7 +3,6 @@ import {
   asMigrator,
   asPrincipal,
   closeDb,
-  createTestExecutive,
   createTestPrincipal,
   createTestTeam,
   createTestUser,
@@ -49,7 +48,7 @@ let exec: Principal;
 let outcome: string;
 
 beforeAll(async () => {
-  exec = await createTestExecutive();
+  exec = await createTestPrincipal('executive');
   const [row] = await asMigrator(
     (m) => m<{ id: string }[]>`select id from call_dispositions
       where entity_id is null and segment is null and archived_at is null order by position limit 1`,
@@ -772,7 +771,7 @@ describe('what is written of who was in which team', () => {
       null,
     ];
     const who = await invite([{ entityId: E, teamId: teams[0] ?? null }]);
-    const second = await createTestExecutive();
+    const second = await createTestPrincipal('executive');
     const save = async (by: Principal, from: number) => {
       for (let i = 0; i < 10; i += 1) {
         await give(who, [{ entityId: E, teamId: teams[(from + i) % 3] ?? null }], by);

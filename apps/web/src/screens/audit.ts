@@ -405,14 +405,12 @@ const ACTIONS = {
   'finance.expense.claim.accounts_approve': 'expenseClaimAccountsApprove',
   'finance.expense.claim.reject': 'expenseClaimReject',
   'finance.expense.reimburse': 'expenseReimburse',
+  'finance.expense.to_pay.export': 'expensesToPayExport',
   'finance.expense.reimbursement.export': 'expenseReimbursementExport',
   // HR1 people and leave.
   'hr.employee.create': 'employeeCreate',
   'hr.employee.update': 'employeeUpdate',
   'hr.employee.deactivate': 'employeeDeactivate',
-  'hr.employee.reinstate': 'employeeReinstate',
-  'hr.employee.leaving.cancel': 'employeeLeavingCancel',
-  'hr.sign_in.close_left': 'signInCloseLeft',
   'hr.shift.set': 'shiftSet',
   'hr.holiday.set': 'holidaySet',
   'hr.leave_type.set': 'leaveTypeSet',
@@ -615,8 +613,6 @@ const EVENT_NAMES = {
   'hr.leave.approved': 'leaveApproved',
   'hr.leave.changed': 'leaveChanged',
   'hr.employee.sign_in_changed': 'staffSignInChanged',
-  'hr.employee.left': 'staffLeft',
-  'hr.employee.reinstated': 'staffBack',
   'projects.visit_people.changed': 'visitPeopleChanged',
   'catalogue.item.updated': 'itemUpdated',
   'catalogue.item.archived': 'itemArchived',
@@ -1032,8 +1028,6 @@ const FIELD_KINDS = [
   ['entityRoles', 'roles'],
   ['bosRole', 'role'],
   ['revokedSessions', 'number'],
-  ['leftTeams', 'number'],
-  ['personLeft', 'yesNo'],
   // Role permissions
   ['grants', 'grants'],
   ['customisedAt', 'time'],
@@ -1539,7 +1533,6 @@ const FIELD_KINDS = [
   ['joinedOn', 'date'],
   // A J3 requirement's and an HR1 employee's state alike.
   ['active', 'yesNo'],
-  ['backFrom', 'date'],
   ['leftOn', 'date'],
   ['shiftName', 'text'],
   ['startTime', 'text'],
@@ -1583,6 +1576,8 @@ const FIELD_KINDS = [
   ['reviewNote', 'text'],
   ['claimCount', 'number'],
   ['reimbursementTotal', 'money'],
+  // The mark in the file's name, which the payment holds too.
+  ['claimsFingerprint', 'text'],
   // FN1 proformas and payment milestones
   ['proformaNo', 'text'],
   ['milestoneAmount', 'money'],

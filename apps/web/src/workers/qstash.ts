@@ -133,8 +133,6 @@ export const EVENT_JOB_ROUTES: Readonly<
   'crm.loan.rejected': { path: NOTIFY_PATH, body: (event) => event },
   // HP1 help feedback.
   'help.feedback.submitted': { path: NOTIFY_PATH, body: (event) => event },
-  // A person marked as left who can still sign in.
-  'hr.employee.left': { path: NOTIFY_PATH, body: (event) => event },
   // AU1
   'agents.action.executed': { path: NOTIFY_PATH, body: (event) => event },
   // AG2: a late step's notice.

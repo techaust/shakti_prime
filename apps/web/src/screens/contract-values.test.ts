@@ -39,7 +39,6 @@ import {
   // HR3 incentives
   INCENTIVE_MODES as CONTRACT_INCENTIVE_MODES,
   INCENTIVE_REASON_MAX as CONTRACT_INCENTIVE_REASON_MAX,
-  REINSTATE_REASON_MAX as CONTRACT_REINSTATE_REASON_MAX,
   INCENTIVE_RELEASES as CONTRACT_INCENTIVE_RELEASES,
   INCENTIVE_SLAB_PCT_MAX as CONTRACT_INCENTIVE_SLAB_PCT_MAX,
   // HR4 the monthly sheet for the CA
@@ -278,10 +277,14 @@ import {
   LABEL_SHEET_MAX,
   LabelKindSchema,
   AgeingKindSchema,
+  PaymentsDueSortSchema,
+  PaymentsDueViewSchema,
   // F3 field jobs in the app
   SURVEY_FIELDS,
   SURVEY_STATES,
   CLICK_TO_DIAL_FLAG as contractClickToDialFlag,
+  HOME_LANE_MARKS_MAX as CONTRACT_LANE_MARKS_MAX,
+  HOME_TEAM_NEXT_MAX as CONTRACT_TEAM_NEXT_MAX,
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
@@ -388,6 +391,8 @@ import {
   QUOTE_STATES,
   SALES_ORDER_STATES,
   TARGET_METRICS,
+  HOME_LANE_MARKS_MAX,
+  HOME_TEAM_NEXT_MAX,
   TARGET_PERIODS,
   TARGET_SCOPES,
   WEBHOOK_PROVIDERS,
@@ -528,6 +533,8 @@ import {
   // Q1 labels
   LABEL_KINDS as LABEL_KINDS_WEB,
   AGEING_KINDS as AGEING_KINDS_WEB,
+  PAYMENTS_DUE_SORTS as PAYMENTS_DUE_SORTS_WEB,
+  PAYMENTS_DUE_VIEWS as PAYMENTS_DUE_VIEWS_WEB,
   LABEL_REPRINT_MAX as LABEL_REPRINT_MAX_WEB,
   LABEL_SHEET_MAX as LABEL_SHEET_MAX_WEB,
   // FN4 stock valuation reconciliation
@@ -543,7 +550,6 @@ import {
   INCENTIVE_MODES,
   INCENTIVE_ORDER_METRICS,
   INCENTIVE_REASON_MAX,
-  REINSTATE_REASON_MAX,
   INCENTIVE_RELEASES,
   SALARY_SHEET_REASON_MAX,
   SALARY_SHEET_REASON_MIN,
@@ -608,6 +614,8 @@ describe('the contract values copied for the browser', () => {
     expect(TARGET_SCOPES).toEqual(TargetScopeSchema.options);
     expect(WEBHOOK_PROVIDERS).toEqual(WebhookProviderSchema.options);
     expect(TARGET_METRICS).toEqual(TargetMetricSchema.options);
+    expect(HOME_LANE_MARKS_MAX).toBe(CONTRACT_LANE_MARKS_MAX);
+    expect(HOME_TEAM_NEXT_MAX).toBe(CONTRACT_TEAM_NEXT_MAX);
     expect(TARGET_PERIODS).toEqual(TargetPeriodSchema.options);
     expect(QUOTE_ACCEPTED_VIA).toEqual(QuoteAcceptedViaSchema.options);
     expect(COMMISSION_ACCRUAL_STATES).toEqual(CommissionAccrualStateSchema.options);
@@ -799,6 +807,8 @@ describe('the contract values copied for the browser', () => {
     // Q1 labels
     expect(LABEL_KINDS_WEB).toEqual(LabelKindSchema.options);
     expect(AGEING_KINDS_WEB).toEqual(AgeingKindSchema.options);
+    expect(PAYMENTS_DUE_VIEWS_WEB).toEqual(PaymentsDueViewSchema.options);
+    expect(PAYMENTS_DUE_SORTS_WEB).toEqual(PaymentsDueSortSchema.options);
     expect(LABEL_SHEET_MAX_WEB).toBe(LABEL_SHEET_MAX);
     expect(LABEL_REPRINT_MAX_WEB).toBe(LABEL_REPRINT_MAX);
     // J5 scheduling board
@@ -831,7 +841,6 @@ describe('the contract values copied for the browser', () => {
     expect(INCENTIVE_SLABS_MAX).toBe(CONTRACT_INCENTIVE_SLABS_MAX);
     expect(INCENTIVE_SLAB_PCT_MAX).toBe(CONTRACT_INCENTIVE_SLAB_PCT_MAX);
     expect(INCENTIVE_REASON_MAX).toBe(CONTRACT_INCENTIVE_REASON_MAX);
-    expect(REINSTATE_REASON_MAX).toBe(CONTRACT_REINSTATE_REASON_MAX);
     expect(SALARY_SHEET_REASON_MIN).toBe(CONTRACT_SALARY_SHEET_REASON_MIN);
     expect(SALARY_SHEET_REASON_MAX).toBe(CONTRACT_SALARY_SHEET_REASON_MAX);
     expect(ITEM_UNITS).toEqual(ItemUnitSchema.options);

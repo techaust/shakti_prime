@@ -33,12 +33,6 @@ export interface ScheduleDefaults {
   readonly workingDay: { readonly startMin: number; readonly endMin: number };
 }
 
-/**
- * What becomes of the sign-in of a person HR marked as left: the Executives are told, and close it
- * themselves (`tell`), or the platform closes it the night after the last day (`close`).
- */
-export type SignInAfterLeaving = 'tell' | 'close';
-
 export interface WorkshopDefaults {
   readonly tax: {
     readonly placeOfSupplyOrder: readonly SupplySource[];
@@ -99,8 +93,6 @@ export interface WorkshopDefaults {
     readonly graceMinutes: number;
     /** A day with fewer hours worked than this counts as half a day (HR2). */
     readonly halfDayUnderHours: number;
-    /** What becomes of the sign-in of a person who left. */
-    readonly signInAfterLeaving: SignInAfterLeaving;
     // HR2 attendance review
     /**
      * What a working day with a check-in and no check-out counts as until a regularisation gives
@@ -584,9 +576,6 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     workingDaysPerMonth: 26,
     graceMinutes: 10,
     halfDayUnderHours: 4,
-    // The Executives are told, until the owner answers whether it closes by itself
-    // (docs/runs/phase7/fu-person-leaves.md, point 1).
-    signInAfterLeaving: 'tell',
     // HR2 attendance review
     missingCheckOut: 'half_day',
     leaveTypes: [],

@@ -334,8 +334,7 @@ describe('FN5 hand-written decisions as app_user', () => {
     const claim = await claimOf(claimant);
     await asMigrator(
       (m) =>
-        m`update employees set active = false, joined_on = '2020-01-01', left_on = '2025-01-01'
-             where id = ${lead.employee}`,
+        m`update employees set active = false, left_on = '2031-01-01' where id = ${lead.employee}`,
     );
     try {
       expect(await managerStep(lead.p, claim.id)).toEqual([]);

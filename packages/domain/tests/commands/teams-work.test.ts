@@ -11,7 +11,6 @@ import {
   asMigrator,
   asPrincipal,
   closeDb,
-  createTestExecutive,
   createTestPrincipal,
   createTestUser,
   principalFor,
@@ -52,7 +51,7 @@ type StaffRole = (typeof STAFF_ROLE_KEYS)[number];
 let exec: Principal;
 let gm: Principal;
 beforeAll(async () => {
-  exec = await createTestExecutive();
+  exec = await createTestPrincipal('executive');
   gm = await createTestPrincipal('general_manager', [E]);
 });
 

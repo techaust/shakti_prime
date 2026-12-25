@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { EmailSchema } from '../../auth/enums';
 import { E164Schema } from '../../crm/phone';
-import { LeftSignInFacts } from '../../hr/leaving';
 import { EntityIdSchema, IdSchema } from '../../ids';
 import { StaffRoleKeySchema } from '../../roles';
 
@@ -50,15 +49,11 @@ export const SetUserRolesInput = z
   .strict();
 export type SetUserRolesInput = z.infer<typeof SetUserRolesInput>;
 
-/**
- * `admin.user.suspend`: blocks sign-in and revokes every session. Reversible with reactivate. Sent
- * from the list of who left, it carries what that list said of the person (`seen`).
- */
+/** `admin.user.suspend`: blocks sign-in and revokes every session. Reversible with reactivate. */
 export const SuspendUserInput = z
   .object({
     userId: IdSchema,
     reason: z.string().trim().min(1).max(200).optional(),
-    seen: LeftSignInFacts.strict().optional(),
   })
   .strict();
 export type SuspendUserInput = z.infer<typeof SuspendUserInput>;
