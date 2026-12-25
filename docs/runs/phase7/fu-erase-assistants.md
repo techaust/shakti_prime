@@ -321,4 +321,13 @@ The failure in the db part stopped `pnpm test:security` there, so the domain and
 
 **Not run:** the journeys of the other screens; the Linux baselines.
 
+### 25-12-2026, the lead: the two questions
+
+1. **Yes, the copy holds what an erasure takes,** and this slice builds it: a chat with no customer that is only on the person's number is in their copy, by the same rule and the same helper as the erasure's; one that more than one person may have written in is named to whoever handles the case and stays out until they say it is this person's. One test holds the two lists against each other: whatever `app.erase_privacy_subject()` takes from a person stands in `app.privacy_export_records()`, or in a list here with why not.
+2. **`fix/fu-lead-asker` merges first, and you join it here:** both are yours. The four of the `union all` and the condition of `v_threads` go onto its text. `fix/fu-field-server`'s one line comes at its own join.
+3. **`fix/fu-told-whatsapp`** takes `t.wa_id is not null` at its join; noted, and the test here holds it.
+4. The page limits stand; a line of 0.1 kB is fine.
+
+Seats 7 and 15 review it as it stands; point 1 and what they find is one round after both.
+
 ## Review
