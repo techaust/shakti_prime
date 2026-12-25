@@ -149,6 +149,8 @@ const FROM_THE_REQUEST: Record<string, string> = {
   'queries/crm/search-leads.ts: ctx.entityIds': 'reads only',
   'queries/finance/job-costs.ts: ctx.entityIds': 'reads only, and only when no company is named',
   'queries/knowledge/vault-upload.ts: ctx.entityIds': 'reads only',
+  'queries/tally/connector.ts: ctx.entityIds':
+    'reads only: counts what confirming a check would do; the check is of the company named, which its command asks first',
   'commands/catalogue/shared.ts: ctx.activeEntityId':
     'files the event of a record the whole group shares',
   'commands/catalogue/shared.ts: ctx.entityIds[0]':
