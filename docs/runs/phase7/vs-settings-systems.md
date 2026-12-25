@@ -562,8 +562,9 @@ Then `pnpm test:security` whole on a fresh database, the unit tests, the build w
 | Project | On | Result |
 |---|---|---|
 | Desktop light | `7c454fc99` | 299 passed, 13 skipped, 2 failed, none flaky |
+| Desktop dark | `02dba5686`, the same build | 284 passed, 28 skipped, the same 2 failed, none flaky |
 
-The two that fail are `design.spec.ts:104` and `:187`, on both tries, and they are the joined tree's: they expect a number past its range to jump back into it, and `33a8feed9` (vs-buying) made the number box keep what is typed. No file of that box or of the design page is touched here.
+The two that fail in each are `design.spec.ts:104` and `:187`, on both tries, and they are the joined tree's: they expect a number past its range to jump back into it, and `33a8feed9` (vs-buying) made the number box keep what is typed. No file of that box or of the design page is touched here.
 
 `EXPLAIN` on 400,000 runs and 203,000 messages: the assistants' settings with the group's limits 67.1 ms; messages by cause with those to an unknown number 65.4 ms; 1,000 put back 62.5 ms; a form let go 145.0 ms.
 
