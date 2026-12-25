@@ -879,6 +879,10 @@ Its verdict stands as the measure of the second round: **no way was found to emp
 
 The owner sends the enquiry letter for the outside security test now, for a start on about 19-01-2027 (`docs/13-client-packs/pentest-enquiry.md`, on the documents' branch). So `docs/13-client-packs/pentest-scope.md` is rewritten in your second round, as your proposal lists it: the site is production while it holds made-up data only, behind the mark; its accounts, addresses, window, stop call and ban on load; what ends the test (the clean start); the retest before it. No real name, address of a project or key.
 
+### 25-12-2026, 15:52, the lead: one more line for the second round
+
+The clean start refuses while a legal hold is on for any company or the group (the flag `files.legal_hold`), and says which. The owner's decision of 25-12-2026 is that a hold stops every clean-up that no customer asked for; `fix/fu-hold-stops` builds the rest.
+
 ## Review
 
 ### 24-12-2026, seat 18 (lane 992): review of the early check
