@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
   chooseVersion,
+  giveUpRefused,
   isClaimCommand,
   openRefusedClaim,
   refusedClaim,
-  takeOffClaim,
+  takeOffRefused,
   totalOf,
 } from '../capture/claims';
 import type { ClaimWork } from '../capture/capture';
@@ -118,7 +119,11 @@ export function ConflictsScreen({
     );
   }
 
-  const claims = { office: own.claims, waiting: own.waitingClaims };
+  const claims = {
+    office: own.claims,
+    waiting: own.waitingClaims,
+    drafts: own.claimDrafts,
+  };
   const act = (id: string, work: () => Promise<void>) => {
     setPending(id);
     setFailed(false);
@@ -174,35 +179,39 @@ export function ConflictsScreen({
           })}
     >
       {failed ? <Notice>{t('drafts.notDone')}</Notice> : null}
-      {items.map((item) => (
-        <ToCheck
-          key={item.id}
-          item={item}
-          records={records}
-          now={now()}
-          chosen={chosen[item.id] ?? NONE}
-          pending={pending === item.id}
-          onChoose={(row, side) => {
-            const choice = { side, over: officeSays(row) };
-            setChosen((all) => ({ ...all, [item.id]: { ...all[item.id], [row.field]: choice } }));
-          }}
-          onTakeOff={() => {
-            act(item.id, () =>
-              isClaimCommand(item.name)
-                ? takeOffClaim(engine, item)
-                : engine.resolve(item.id, 'theirs'),
-            );
-          }}
-          claim={refusedClaim(item, claims)}
-          onOpenClaim={() => {
-            act(item.id, async () => {
-              const id = await openRefusedClaim(engine, item, claims);
-              if (id !== undefined) onClaim(id);
-            });
-          }}
-          onChecklist={onChecklist}
-        />
-      ))}
+      {items.map((item) => {
+        const claim = refusedClaim(item, claims);
+        return (
+          <ToCheck
+            key={item.id}
+            item={item}
+            records={records}
+            now={now()}
+            chosen={chosen[item.id] ?? NONE}
+            pending={pending === item.id}
+            onChoose={(row, side) => {
+              const choice = { side, over: officeSays(row) };
+              setChosen((all) => ({ ...all, [item.id]: { ...all[item.id], [row.field]: choice } }));
+            }}
+            onTakeOff={() => {
+              act(item.id, () =>
+                !isClaimCommand(item.name)
+                  ? engine.resolve(item.id, 'theirs')
+                  : claim === undefined
+                    ? takeOffRefused(engine, item.recordId)
+                    : giveUpRefused(engine, item.recordId),
+              );
+            }}
+            claim={claim}
+            onOpenClaim={() => {
+              act(item.id, async () => {
+                if (await openRefusedClaim(engine, item.recordId)) onClaim(item.recordId);
+              });
+            }}
+            onChecklist={onChecklist}
+          />
+        );
+      })}
     </Page>
   );
 }
@@ -234,6 +243,8 @@ function ToCheck({
   onChecklist: (projectId: string, stepKey: string) => void;
 }) {
   const [asking, setAsking] = useState(false);
+  // What the person entered goes with these: they are asked. A sending refused by itself holds none.
+  const asks = claim !== undefined || (isClaim(item) && 'lines' in item.input);
   const view = describeConflict(item);
   // A claim is its day and its total: its place says it all.
   const title = [
@@ -351,21 +362,21 @@ function ToCheck({
             label={t('conflicts.takeOff')}
             pending={pending}
             onPress={
-              claim === undefined
-                ? onTakeOff
-                : () => {
+              asks
+                ? () => {
                     setAsking(true);
                   }
+                : onTakeOff
             }
           />
         }
       />
-      {claim?.claim == null ? null : (
+      {!asks ? null : (
         <AskGiveUpClaim
           open={asking}
-          atOffice={claim.claim.known}
-          spends={claim.claim.lines.length}
-          total={totalOf(claim.claim.lines)}
+          atOffice={claim?.claim?.known ?? true}
+          spends={claim?.claim?.lines.length ?? 0}
+          total={totalOf(claim?.claim?.lines ?? [])}
           onConfirm={() => {
             setAsking(false);
             onTakeOff();

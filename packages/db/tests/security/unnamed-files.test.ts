@@ -14,7 +14,6 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
-  ENTITY_MATRIX_FIXTURE_PREFIX,
   entityMatrixFixture,
   FILE_COLUMNS,
   NOT_FILE_COLUMNS,
@@ -36,6 +35,8 @@ const worker = (...entityIds: number[]) =>
 
 let person: Principal;
 let bucket: string;
+/** A customer of this file's own: a document of anyone else's would stand in a later suite's way. */
+const customer = newId();
 
 /** Every pass starts at the oldest file, whatever an earlier test or suite left. */
 const startOver = () =>
@@ -47,6 +48,10 @@ beforeAll(async () => {
   await removeEntityMatrixFixture();
   await entityMatrixFixture();
   person = await createTestPrincipal('field_engineer', [1]);
+  await asMigrator(
+    (m) => m`insert into accounts (id, type, name, created_by)
+      values (${customer}, 'farm', 'unnamed files', ${person.id})`,
+  );
 });
 beforeEach(async () => {
   bucket = `unnamed-${newId()}`;
@@ -56,6 +61,10 @@ afterEach(noHold);
 afterAll(async () => {
   await startOver();
   await removeEntityMatrixFixture();
+  await asMigrator(async (m) => {
+    await m`delete from files where bucket like 'unnamed-%'`;
+    await m`delete from accounts where id = ${customer}`;
+  });
   await closeDb();
 });
 
@@ -77,15 +86,7 @@ async function file(purpose: FilePurpose, made: Made = {}): Promise<string> {
   const { store = bucket, key = `${String(entityId)}/${purpose}` } = made;
   const checked = made.checked ?? age;
   const id = newId();
-  const account =
-    purpose === 'customer_document'
-      ? ((
-          await asMigrator(
-            (m) => m<{ id: string }[]>`select id from accounts
-              where id::text not like ${`${ENTITY_MATRIX_FIXTURE_PREFIX}%`} order by id limit 1`,
-          )
-        )[0]?.id ?? null)
-      : null;
+  const account = purpose === 'customer_document' ? customer : null;
   await asMigrator(
     (
       m,

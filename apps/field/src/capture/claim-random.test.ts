@@ -120,8 +120,7 @@ async function run(seed: number): Promise<void> {
   const page = async (): Promise<ClaimWork | undefined> => {
     const { now, row } = await look();
     if (row === undefined && entered.size > 0) return undefined;
-    const back = refusalOf(id, now);
-    if (back !== undefined) await openRefusedClaim(engine, back.item, now);
+    if (refusalOf(id, now) !== undefined) await openRefusedClaim(engine, id);
     const standing = row?.standing ?? 'draft';
     if (!['onPhone', 'draft', 'refused'].includes(standing)) return undefined;
     return (

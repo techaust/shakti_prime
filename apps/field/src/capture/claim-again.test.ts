@@ -12,13 +12,14 @@ import {
   claimRows,
   claimWork,
   dropReceipt,
+  giveUpRefused,
   handOverClaim,
   openRefusedClaim,
   refusedChanges,
   refusalOf,
   refusedClaim,
   sendClaim,
-  takeOffClaim,
+  takeOffRefused,
   waitingClaims,
   type OfficeClaim,
 } from './claims';
@@ -127,7 +128,8 @@ function phone() {
   const openAgain = async () => {
     const [item] = await engine.toCheck();
     if (item === undefined) throw new Error('nothing was refused');
-    return openRefusedClaim(engine, item, await sources());
+    const id = String(item.input.id);
+    return (await openRefusedClaim(engine, id)) ? id : undefined;
   };
   const workOf = async (id: string | undefined) =>
     (await sources()).drafts.find((d) => d.claim?.id === id);
@@ -370,7 +372,7 @@ describe('a refused claim opened again', () => {
       server: null,
       ...more,
     });
-    const none = { office: [], waiting: [] };
+    const none = { office: [], waiting: [], drafts: [] };
     expect(refusedClaim(item({}), none)).toBeDefined();
     expect(refusedClaim(item({ reason: 'expense_claim_not_draft' }), none)).toBeUndefined();
     expect(
@@ -384,7 +386,7 @@ describe('a refused claim opened again', () => {
       entityId: ENTITY,
       lines: [],
     } as unknown as OfficeClaim;
-    expect(refusedClaim(item({}), { office: [sent], waiting: [] })).toBeUndefined();
+    expect(refusedClaim(item({}), { office: [sent], waiting: [], drafts: [] })).toBeUndefined();
     await p.engine.syncOnce();
   });
 
@@ -419,9 +421,8 @@ describe('a refused claim in My claims', () => {
       await p.engine.syncOnce();
       expect(await rows(p)).toEqual([['refused', 2, '720.50', 'expense_project_missing']]);
       // Opened, and left as it is: it is still the one refused, and nothing is sent of it.
-      const back = refusalOf(id, await p.sources());
-      if (back === undefined) throw new Error('nothing was refused');
-      await openRefusedClaim(p.engine, back.item, await p.sources());
+      expect(refusalOf(id, await p.sources())).toBeDefined();
+      expect(await openRefusedClaim(p.engine, id)).toBe(true);
       await handOverClaim(p.engine, id, { left: true });
       expect(await p.commands()).toEqual([]);
       expect(await rows(p)).toEqual([['refused', 2, '720.50', 'expense_project_missing']]);
@@ -443,14 +444,13 @@ describe('a refused claim in My claims', () => {
     },
   );
 
-  it('taken off the list brings no second refusal, for its sending for approval', async () => {
+  it('given up brings no second refusal, for its sending for approval', async () => {
     const p = phone();
     await sendClaim(p.engine, await p.typed(await p.line('640', 'Diesel')));
     p.refusals.push({ name: 'create', reason: 'expense_project_missing' });
     await p.engine.syncOnce();
     const [item] = await p.engine.toCheck();
-    if (item === undefined) throw new Error('nothing was refused');
-    await takeOffClaim(p.engine, item);
+    await giveUpRefused(p.engine, item?.recordId ?? '');
     await p.engine.syncOnce();
     expect(await p.engine.toCheck()).toEqual([]);
     expect(await rows(p)).toEqual([]);
@@ -458,11 +458,159 @@ describe('a refused claim in My claims', () => {
   });
 });
 
+describe('a refused claim, whatever else happened to it', () => {
+  /** One spend at the office, and another added here, handed over as a change of it. */
+  const changed = async (p: Phone) => {
+    const [diesel, toll] = [await p.line('640', 'Diesel'), await p.line('80', 'Toll')];
+    const id = (await p.typed(diesel)).claim?.id ?? '';
+    await handOverClaim(p.engine, id, { left: true });
+    return { id, diesel, toll };
+  };
+  const addTo = async (p: Phone, id: string, more: DraftLine) => {
+    const base = claimWork(id, await p.sources());
+    if (base === undefined) throw new Error('no claim');
+    changeClaim(p.engine, base, (now) => ({
+      ...now,
+      claim: now.claim === null ? null : { ...now.claim, lines: [...now.claim.lines, more] },
+      localPhotos: [...now.localPhotos, more.receiptFileId ?? ''],
+    }));
+  };
+  const spends = (work: ClaimWork | undefined) => work?.claim?.lines.map((l) => l.description);
+
+  it('keeps the spends of the refused change when the one before it was taken and not seen back', async () => {
+    const p = phone();
+    const { id, toll } = await changed(p);
+    await addTo(p, id, toll);
+    await handOverClaim(p.engine, id, { left: true });
+    p.refusals.push({ name: 'update', reason: 'expense_receipt_used' });
+    p.signal.pullsAfterPush = false;
+    await p.engine.syncOnce();
+    expect((await p.commands()).map((c) => c.status).sort()).toEqual(['rejected', 'sent']);
+    await p.openAgain();
+    expect(spends(await p.workOf(id))).toEqual(['Diesel', 'Toll']);
+    expect((await p.workOf(id))?.localPhotos).toContain(toll.receiptFileId);
+    // What the office has taken still stands for its record.
+    expect((await p.commands()).map((c) => c.status)).toEqual(['sent']);
+  });
+
+  it('is read anew as it is opened: a spend handed over since the page read is not lost', async () => {
+    const p = phone();
+    const work = await p.typed(await p.line('640', 'Diesel'));
+    const id = work.claim?.id ?? '';
+    await handOverClaim(p.engine, id, { left: false });
+    p.refusals.push({ name: 'create', reason: 'expense_project_missing' });
+    await p.engine.syncOnce();
+    // The page still shows it as sent: one more spend is typed, and the claim is left.
+    await addTo(p, id, await p.line('80', 'Toll'));
+    const [again] = await Promise.all([
+      p.openAgain(),
+      handOverClaim(p.engine, id, { left: true }),
+      openRefusedClaim(p.engine, id),
+    ]);
+    expect(again).toBe(id);
+    await p.engine.syncOnce();
+    expect(sentClaims(p)).toHaveLength(1);
+    expect(sentClaims(p)[0]?.record).toMatchObject({
+      lines: [{ description: 'Diesel' }, { description: 'Toll' }],
+    });
+    expect(await p.engine.toCheck()).toEqual([]);
+  });
+
+  it('does not bring back a spend the person took out of it before the refusal came', async () => {
+    const p = phone();
+    const [diesel, toll] = [await p.line('640', 'Diesel'), await p.line('80', 'Toll')];
+    const id = (await p.typed(diesel, toll)).claim?.id ?? '';
+    await handOverClaim(p.engine, id, { left: false });
+    const open = await p.workOf(id);
+    if (open === undefined) throw new Error('no draft');
+    changeClaim(p.engine, open, (now) => ({
+      ...now,
+      claim: now.claim === null ? null : { ...now.claim, lines: [diesel] },
+    }));
+    p.refusals.push({ name: 'create', reason: 'expense_receipt_used' });
+    await p.engine.syncOnce();
+    await p.openAgain();
+    expect(spends(await p.workOf(id))).toEqual(['Diesel']);
+  });
+
+  it('put right before it was opened goes in place of the refused one, with no second refusal', async () => {
+    const p = phone();
+    const [diesel, toll] = [await p.line('640', 'Diesel'), await p.line('80', 'Toll')];
+    const work = await p.typed(diesel);
+    const id = work.claim?.id ?? '';
+    await sendClaim(p.engine, work);
+    p.refusals.push({ name: 'create', reason: 'expense_project_missing' });
+    await p.engine.syncOnce();
+    changeClaim(p.engine, work, (now) => ({
+      ...now,
+      claim: now.claim === null ? null : { ...now.claim, lines: [diesel, toll] },
+      localPhotos: [...now.localPhotos, toll.receiptFileId ?? ''],
+    }));
+    await handOverClaim(p.engine, id, { left: true });
+    await p.engine.syncOnce();
+    expect(await p.engine.toCheck()).toEqual([]);
+    // It goes for approval only when the person sends it again.
+    expect(sentClaims(p)[0]?.record).toMatchObject({ state: 'draft', total: '720.00' });
+  });
+
+  it('given up, a change of the office’s claim leaves that one as it is, unsent', async () => {
+    const p = phone();
+    const { id, toll } = await changed(p);
+    await p.engine.syncOnce();
+    await addTo(p, id, toll);
+    const work = await p.workOf(id);
+    if (work === undefined) throw new Error('no draft');
+    await sendClaim(p.engine, work);
+    p.refusals.push({ name: 'update', reason: 'expense_receipt_used' });
+    await p.engine.syncOnce();
+    expect(p.engine.getStatus()).toMatchObject({ toCheck: 1, waiting: 1 });
+    await giveUpRefused(p.engine, id);
+    await p.engine.syncOnce();
+    expect(sentClaims(p)[0]?.record).toMatchObject({ state: 'draft', total: '640.00' });
+    expect(claimRows(await p.sources())).toMatchObject([{ standing: 'draft', total: '640.00' }]);
+    expect(await p.commands()).toEqual([]);
+    expect(await p.engine.toCheck()).toEqual([]);
+  });
+
+  it('given up goes with what was typed of it since, and all its receipts', async () => {
+    const p = phone();
+    const [diesel, toll] = [await p.line('640', 'Diesel'), await p.line('80', 'Toll')];
+    const id = (await p.typed(diesel)).claim?.id ?? '';
+    await handOverClaim(p.engine, id, { left: false });
+    p.refusals.push({ name: 'create', reason: 'expense_project_missing' });
+    await p.engine.syncOnce();
+    await addTo(p, id, toll);
+    // The question names both spends: both go.
+    const [row] = claimRows(await p.sources());
+    expect(row).toMatchObject({ standing: 'refused', spends: 2, total: '720.00' });
+    await giveUpRefused(p.engine, id);
+    expect(claimRows(await p.sources())).toEqual([]);
+    const gone = (await p.photos()).filter((x) => x.lastReason === 'photo_missing');
+    expect(gone.map((x) => x.id).sort()).toEqual([diesel.receiptFileId, toll.receiptFileId].sort());
+  });
+
+  it('already sent from the website, is taken off with what waited behind it, and what is typed stays', async () => {
+    const p = phone();
+    const { id, toll } = await changed(p);
+    await p.engine.syncOnce();
+    await addTo(p, id, toll);
+    const work = await p.workOf(id);
+    if (work === undefined) throw new Error('no draft');
+    await sendClaim(p.engine, work);
+    p.refusals.push({ name: 'update', reason: 'expense_claim_not_draft' });
+    await p.engine.syncOnce();
+    await takeOffRefused(p.engine, id);
+    await p.engine.syncOnce();
+    expect(await p.commands()).toEqual([]);
+    expect(await p.engine.toCheck()).toEqual([]);
+  });
+});
+
 describe('the receipts of a claim nobody goes on with', () => {
   const gone = async (p: Phone) =>
     (await p.photos()).filter((x) => x.lastReason === 'photo_missing');
 
-  it('leave the phone with a refused claim taken off the list, and its sending with it', async () => {
+  it('leave the phone with a refused claim given up, and its sending with it', async () => {
     const p = phone();
     const work = await p.typed(await p.line('640', 'Diesel'));
     const kept = await p.typed(await p.line('80', 'Toll'));
@@ -470,8 +618,7 @@ describe('the receipts of a claim nobody goes on with', () => {
     p.refusals.push({ name: 'create', reason: 'expense_project_missing' });
     await p.engine.syncOnce();
     const [item] = await p.engine.toCheck();
-    if (item === undefined) throw new Error('nothing was refused');
-    await takeOffClaim(p.engine, item);
+    await giveUpRefused(p.engine, item?.recordId ?? '');
     expect(p.engine.getStatus()).toMatchObject({ toCheck: 0, waiting: 0 });
     expect((await gone(p)).map((x) => x.id)).toEqual(work.localPhotos);
     // The other claim's receipt is its own.

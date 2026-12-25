@@ -1,5 +1,5 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { t } from '../i18n';
 import { memoryDatabase } from '../test/memory-database';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
@@ -307,5 +307,77 @@ describe('Changes to check', () => {
     await press(t('conflicts.takeOff'));
     expect(await screen.findByText(t('drafts.notDone'))).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: t('conflicts.takeOff') })).toBeOnTheScreen();
+  });
+});
+
+describe('a refused claim', () => {
+  const claims = (engine: SyncEngine, id: string, first: 'create' | 'update') => {
+    const of = (name: string, input: object) =>
+      engine.enqueue({
+        recordId: id,
+        collection: 'expense_claims',
+        name: `finance.expense.claim.${name}`,
+        input: { id, entityId: ENTITY, ...input },
+      });
+    const spend = (amount: string, description: string) => ({
+      id: engine.newRecordId(),
+      category: 'fuel',
+      spentOn: '2026-11-27',
+      amount,
+      description,
+      // One the office does not have.
+      receiptFileId: officeId(),
+      projectId: null,
+    });
+    return of(first, { lines: [spend('640.50', 'Diesel'), spend('80.00', 'Toll')] }).then(() =>
+      of('submit', {}),
+    );
+  };
+  const left = async (engine: SyncEngine) => [
+    ...(await engine.toCheck()),
+    ...(await engine.waitingCommands()),
+  ];
+
+  it.each([
+    ['never at the office goes whole', 'create', undefined, 'askGiveUpClaim'],
+    ['of a draft at the office leaves that one', 'update', 'draft', 'askGiveUpChange'],
+    ['of a claim already sent leaves that one', 'update', 'submitted', 'askGiveUpChange'],
+  ] as const)('%s, and only once the person has said so', async (_, first, state, asked) => {
+    const office = fakeOffice();
+    const engine = phone(office);
+    const id = engine.newRecordId();
+    const record = {
+      entityId: ENTITY,
+      state,
+      total: '10.00',
+      submittedAt: null,
+      rejectionReason: null,
+      createdAt: '2026-11-27T06:00:00.000Z',
+      lines: [],
+    };
+    if (state !== undefined) office.put('expense_claims', id, record);
+    await engine.syncOnce();
+    await claims(engine, id, first);
+    await engine.syncOnce();
+    expect(await left(engine)).toHaveLength(2);
+    await show(engine);
+    await screen.findByRole('button', { name: t('conflicts.takeOff') });
+    await press(t('conflicts.takeOff'));
+    expect(screen.getByText(t(`expenses.${asked}`))).toBeOnTheScreen();
+    if (state === undefined) {
+      expect(
+        screen.getByText(t('expenses.askGiveUpClaimWhy', { count: 2, amount: '720.50' })),
+      ).toBeOnTheScreen();
+    } else expect(screen.getByText(t('expenses.askGiveUpChangeWhy'))).toBeOnTheScreen();
+    await press(t('expenses.removeNo'));
+    expect(await left(engine)).toHaveLength(2);
+    await press(t('conflicts.takeOff'));
+    await press(t('expenses.giveUpClaimYes'));
+    // Its sending for approval goes with it: it would only be refused after it.
+    await waitFor(async () => {
+      expect(await left(engine)).toEqual([]);
+    });
+    await engine.syncOnce();
+    expect(office.records.get(id)?.record.state).toBe(state);
   });
 });
