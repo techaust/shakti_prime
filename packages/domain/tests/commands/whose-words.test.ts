@@ -36,7 +36,7 @@ import {
   run,
   undo,
 } from './erasure-support';
-import { arrives, forKnown, known, nameOf, number, said } from './lead-person-support';
+import { arrives, forKnown, known, nameOf, number, said, typed } from './lead-person-support';
 
 /**
  * Whose words go to whom, once somebody has pressed "Who asked?" (docs/runs/phase7/fu-lead-asker.md,
@@ -462,6 +462,30 @@ describe('an enquiry of somebody who stays, on which another asked', () => {
     const copy = await copyOf(f.person);
     expect(copy.orders).toEqual([]);
     holdsNone(copy, [no]);
+  });
+});
+
+describe('the entry of a lead typed in for a customer known before', () => {
+  it('says who asked, or that nobody could be told; one with a new customer needs neither', async () => {
+    const phone = number();
+    const k = await known([
+      { name: nameOf('Mohan'), phone },
+      { name: nameOf('Sita'), phone: number() },
+    ]);
+    const more = { pipelineKey: 'residential_rooftop' };
+    const named = await forKnown(k.account, { contactId: k.people[1] });
+    const nobody = await forKnown(k.account, more);
+    expect(await said(named.id, 'lead_created')).toMatchObject([{ contactId: k.people[1] }]);
+    expect(await said(nobody.id, 'lead_created')).toMatchObject([{ asker: 'unknown' }]);
+    // Once somebody is named on it, it is theirs from its start.
+    const own = await noted(k.account, nobody.id, 'Rooftop for the cold store');
+    await whoAsked(nobody.id, theOne(k.people[0]));
+    expect(JSON.stringify(await copyOf(k.people[0]))).toContain(own);
+    holdsNone(await copyOf(k.people[1]), [own]);
+    const fresh = await typed({ name: nameOf('Suresh'), phone: number() });
+    const [entry] = await said(fresh.id, 'lead_created');
+    expect(entry).not.toHaveProperty('contactId');
+    expect(entry).not.toHaveProperty('asker');
   });
 });
 
