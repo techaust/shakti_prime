@@ -8,3 +8,6 @@ import { signInPath } from '../../session-gate';
 export function signInAfter(error: string, pathname: string): string | undefined {
   return error === 'unauthorized' ? signInPath(pathname, 'session_ended') : undefined;
 }
+
+/** Where somebody whose sign-in has ended goes, to be brought back to the page they are on. */
+export const signInFromHere = (): string => signInPath(window.location.pathname, 'session_ended');

@@ -24,7 +24,7 @@ import { personHref } from '../../screens/user-roles';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
 import { PageLayout } from '../shell/page-layout';
-import { MoveLeadsForm, useMoveLeadsNotice } from '../users/user-dialogs';
+import { MoveLeadsForm, useMoveLeadsNotice } from '../users/move-leads';
 import { ArchiveTeamForm, NewTeamForm, RenameTeamForm } from './team-dialogs';
 import { TeamPeopleSheet } from './team-people-sheet';
 

@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState, type ComponentType } from 'react';
+import type { StaffPartsProps } from './staff-parts';
 
-const OTHER_PERSON = () => import('../shell/other-person').then((m) => m.OtherPerson);
-const NO_SIGNAL = () => import('./no-signal').then((m) => m.NoSignalGuard);
+const loadStaffParts = () => import('./staff-parts').then((m) => m.StaffParts);
 
 /**
  * A part that every page needs and none waits for: its code is asked for once the page works, so
@@ -43,12 +43,7 @@ export function AfterPage<P extends object>({
   return Part === undefined ? null : <Part {...(props as unknown as P)} />;
 }
 
-/** `NoSignalGuard`, for every page of the BOS, once the page works. */
-export function NoSignalLater() {
-  return <AfterPage load={NO_SIGNAL} />;
-}
-
-/** `OtherPerson`, for every page of the BOS: whose it is, and when the server drew it. */
-export function OtherPersonLater(drawn: { person: string; drawnAt: number }) {
-  return <AfterPage load={OTHER_PERSON} {...drawn} />;
+/** `StaffParts`, for every page of the BOS, once the page works. */
+export function StaffPartsLater(props: StaffPartsProps) {
+  return <AfterPage load={loadStaffParts} {...props} />;
 }

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { noSignal } from './leaving';
 import { mountHook } from './mount-hook';
 import { NoSignalGuard } from './no-signal';
 
@@ -36,6 +37,21 @@ async function press(href: string | undefined, online: boolean, prevented = fals
   await page.leave();
   return held;
 }
+
+describe('what opens a page by itself', () => {
+  it.each([true, false])(
+    'asks for a signal first, and the page says when there is none: %s',
+    async (online) => {
+      const page = await mountHook(() => NoSignalGuard(), undefined);
+      Object.assign(window, { navigator: { onLine: online } });
+      expect(noSignal()).toBe(!online);
+      expect(said).toHaveBeenCalledTimes(online ? 0 : 1);
+      await page.leave();
+      expect(noSignal()).toBe(!online);
+      expect(said).toHaveBeenCalledTimes(online ? 0 : 1);
+    },
+  );
+});
 
 describe('a link pressed with no signal', () => {
   it('goes nowhere, and says so once', async () => {

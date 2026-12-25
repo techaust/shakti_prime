@@ -5,7 +5,12 @@ import { ThemeProvider } from 'next-themes';
 import type { ReactNode } from 'react';
 import { SentryLoader } from '../components/observability/sentry-loader';
 import type { SentrySettings } from '../observability/sentry-options';
-import { THEME_STORAGE_KEY } from '../theme';
+
+/**
+ * next-themes keeps the active choice in localStorage under this key. Here and not in `theme.ts`,
+ * whose cookies would otherwise be in every page's first load for it.
+ */
+const THEME_STORAGE_KEY = 'theme';
 
 /**
  * Theme behaviour from docs/08-design-system.md §7: System by default, Light/Dark override, no flash; and browser

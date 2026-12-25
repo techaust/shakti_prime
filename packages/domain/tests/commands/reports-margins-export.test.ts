@@ -95,6 +95,10 @@ describe('reports.report.export for the job-cost variance', () => {
       );
       const answer = await run(who, variance(filters));
       expect(answer).toEqual(screen);
+      // The file's totals are the page's: a job credited in full is in neither revenue nor margin.
+      expect(answer).toMatchObject({
+        totals: { jobs: 6, creditedJobs: 1, revenue: '14500.00', margin: '2500.00' },
+      });
       const [row] = await exportsOf(who);
       expect(row?.aggregate_type).toBe('report_export');
       expect(row?.entity_id).toBe(E);

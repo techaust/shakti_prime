@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { signedInNow } from '../../actions/signed-in';
-import { lookAgain } from '../screens/company-look';
+import { lookAgain } from '../screens/opened-for';
 import { LAST_PERSON, lastPerson, notePerson } from '../screens/last-person';
 import { coverPage, isCovered, PERSON_LOOK, personChanged } from '../screens/this-page';
 

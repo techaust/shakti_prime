@@ -32,6 +32,7 @@ import {
   type PaletteSection,
   type SearchReach,
 } from '../../screens/palette';
+import { noSignal } from '../screens/leaving';
 import { settle } from '../screens/settle';
 import { leavePage } from './leave-page';
 import { MenuIcon } from './menu-icon';
@@ -179,8 +180,10 @@ export function ShellPalette({
       id: entry.id,
       icon: iconOf(entry, iconSprite),
       onSelect: () => {
-        leavePage(() => {
-          router.push(entry.href);
+        leavePage((stayed) => {
+          // A link of the page is held by `NoSignalGuard`; this one goes by itself.
+          if (noSignal()) stayed();
+          else router.push(entry.href);
         });
       },
     };

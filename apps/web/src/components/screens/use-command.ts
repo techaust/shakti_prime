@@ -1,11 +1,15 @@
 'use client';
 
-import type { AsReadChange, ScheduleConflictDto } from '@shakti/contracts';
+import type {
+  AsReadChange,
+  CorrectedDayTimes,
+  MoneyChangeDto,
+  ScheduleConflictDto,
+} from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { sentWith } from '../../opened-for';
-import { lookIfChanged } from './company-look';
-import { useOpenedFor } from './opened-for';
+import { lookIfChanged, useOpenedFor } from './opened-for';
 import { settle } from './settle';
 
 /** A failed answer as a form shows it: the catalogue key, the reference and the field. */
@@ -19,8 +23,12 @@ export interface CommandFailure {
   count?: number | undefined;
   /** The clashes a visit's or a crew's save was refused for. */
   conflicts?: ScheduleConflictDto[] | undefined;
+  /** When the day would start and end, of a correction refused for them. */
+  dayTimes?: CorrectedDayTimes | undefined;
   /** What changed since the page was read, when the press was refused for it (`useAsRead()`). */
   asRead?: AsReadChange | undefined;
+  /** What changed since the page was read, when the act was refused for that. */
+  changed?: MoneyChangeDto | undefined;
   /** Counts failures, so the alert is announced again after another failed try (AUDIT M50). */
   attempt: number;
 }
@@ -51,14 +59,13 @@ export function formKeyFor(
  */
 export function leaveIfSignedOut(error: string): void {
   if (error !== 'unauthorized') return;
-  const { pathname } = window.location;
   void import('./sign-in-after')
     .then(
-      (m) => m.signInAfter(error, pathname),
-      () => undefined,
+      (m) => m.signInFromHere(),
+      () => '/sign-in?reason=session_ended',
     )
-    .then((to) => {
-      window.location.assign(to ?? '/sign-in?reason=session_ended');
+    .then((address) => {
+      window.location.assign(address);
     });
 }
 
@@ -163,7 +170,9 @@ export function useCommand<T, I = unknown>(
           field: result.field,
           count: result.count,
           conflicts: result.conflicts,
+          dayTimes: result.dayTimes,
           asRead: result.asRead,
+          changed: result.changed,
           attempt: (attempts.current += 1),
         };
         setFailed({ form, failure });

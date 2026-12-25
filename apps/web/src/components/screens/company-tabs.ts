@@ -1,4 +1,4 @@
-import { COMPANY_LOOK } from './company-look';
+import { COMPANY_LOOK } from './opened-for';
 
 /**
  * What the tabs of one browser tell each other about the company in view, which is a cookie they
@@ -22,6 +22,13 @@ function open(): BroadcastChannel | undefined {
 export function tellTabs(company: InView): void {
   open()?.postMessage(company);
 }
+
+/**
+ * The companies the page on the screen was drawn for, with commas, while the frame names others and
+ * a waiting page stands there (`InViewOnly`).
+ */
+export const drawnForOthers = (): string | undefined =>
+  document.querySelector<HTMLElement>('[data-company-wait]')?.dataset.companyWait;
 
 /** The company the person is choosing in this tab, until the page shows it. */
 let choosing: { company: InView } | undefined;

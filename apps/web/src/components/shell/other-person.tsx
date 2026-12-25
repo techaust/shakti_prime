@@ -19,7 +19,7 @@ const TOUCHES = [
 
 /**
  * Covers a tab that was opened for one person once somebody else has signed in on the browser, and
- * says who (docs/08-design-system.md §5). Loaded after every page (`OtherPersonLater`).
+ * says who (docs/08-design-system.md §5). Loaded after every page (`StaffParts`).
  */
 export function OtherPerson(drawn: { person: string; drawnAt: number }) {
   const { cover, goOn } = useOtherPerson(drawn);

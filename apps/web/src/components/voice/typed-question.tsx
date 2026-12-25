@@ -6,9 +6,8 @@ import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { askQuestion, QUESTION_MAX } from '../ask/ask-question';
 import type { AskTurn } from '../ask/ask-turn';
-import { lookIfChanged } from '../screens/company-look';
+import { lookIfChanged, useOpenedFor } from '../screens/opened-for';
 import { FailureMessage } from '../screens/failure';
-import { useOpenedFor } from '../screens/opened-for';
 import { leaveIfSignedOut, type CommandFailure } from '../screens/use-command';
 
 /**

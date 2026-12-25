@@ -18,7 +18,7 @@ const come = ({ target, type }: Event) => {
   fields.set(target, type === 'input' ? undefined : heldBy(target));
 };
 
-/** Follows what the person types on the page, until the function it answers is called. */
+/** Follows what the person types on the page; the function it answers forgets it, as another page comes. */
 export function watchFields(): () => void {
   const heard = ['focusin', 'pointerdown', 'input'];
   for (const type of heard) document.addEventListener(type, come, true);
@@ -26,9 +26,4 @@ export function watchFields(): () => void {
     for (const type of heard) document.removeEventListener(type, come, true);
     fields.clear();
   };
-}
-
-/** Another page has taken the place of the one the fields were on. */
-export function leftFields(): void {
-  fields.clear();
 }

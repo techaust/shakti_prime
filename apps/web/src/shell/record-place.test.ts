@@ -36,8 +36,13 @@ describe('the pages of one record', () => {
     expect(pages.length).toBeGreaterThan(20);
     const unknown = pages.filter(
       (page) =>
-        askedRecord(page.replace('[entityId]', '2').replaceAll(/\[[a-zA-Z]+\]/g, ID), '')?.id !==
-        ID,
+        askedRecord(
+          page
+            .replace('[entityId]', '2')
+            .replace('[kind]', 'check-in')
+            .replaceAll(/\[[a-zA-Z]+\]/g, ID),
+          '',
+        )?.id !== ID,
     );
     expect(unknown).toEqual([]);
   });

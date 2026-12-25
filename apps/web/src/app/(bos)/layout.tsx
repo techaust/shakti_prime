@@ -13,10 +13,9 @@ import { AppShell } from '../../components/shell/app-shell';
 import { menuIconsHref } from '../../components/shell/menu-icons';
 import { shellNav } from '../../components/shell/nav-entries';
 import { isSidebarCollapsed, SIDEBAR_COOKIE } from '../../components/shell/sidebar-state';
-import { NoSignalLater, OtherPersonLater } from '../../components/screens/after-page';
+import { StaffPartsLater } from '../../components/screens/after-page';
 import { PageOfProvider } from '../../components/screens/opened-for';
 import type { ShellSettings } from '../../components/shell/staff-menu';
-import { ContrastSync, ThemeSync } from '../../components/theme-sync';
 import { ClientMessages } from '../../i18n/client-messages';
 import type { RoleNameKey } from '../../i18n/types';
 import {
@@ -68,12 +67,16 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
   return (
     // The shell's words; each screen adds its own in its folder's layout (WEB-1).
     <ClientMessages scope="bos" keep={menuWords(principal.permissions, menu)}>
-      <ThemeSync saved={theme} />
-      <NoSignalLater />
-      <OtherPersonLater person={principal.id} drawnAt={drawnAt} />
-      {contrastStale ? (
-        <ContrastSync saved={contrast === undefined ? undefined : contrast === 'high'} />
-      ) : null}
+      <StaffPartsLater
+        person={principal.id}
+        drawnAt={drawnAt}
+        theme={theme}
+        staleContrast={
+          contrastStale
+            ? { saved: contrast === undefined ? undefined : contrast === 'high' }
+            : undefined
+        }
+      />
       <PageOfProvider person={principal.id} companies={principal.entityIds}>
         <AppShell
           person={{

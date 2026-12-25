@@ -9,7 +9,7 @@ import type { FormState } from '../../actions/auth';
 import { errorWords } from '../../i18n/error-words';
 import { useSayError } from '../../i18n/use-error-words';
 import { DRAWN_FOR_FIELD } from '../../opened-for';
-import { lookIfChanged } from '../screens/company-look';
+import { lookIfChanged } from '../screens/opened-for';
 import { chooseHere } from '../screens/company-tabs';
 import { connectionDropped } from '../screens/settle';
 import { personOfPage } from '../screens/this-page';

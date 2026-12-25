@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { currentSession } from '../../auth/current-principal';
-import { InViewOnly } from '../screens/in-view-only';
+import { InViewOnly } from '../screens/opened-for';
 
 /**
  * Says for whom and for which companies a page was drawn, so that the frame never shows it under
@@ -13,7 +13,7 @@ export async function DrawnFor({ children }: { children: ReactNode }) {
   const principal = (await currentSession())?.principal;
   if (principal === undefined) return children;
   return (
-    <InViewOnly person={principal.id} companies={principal.entityIds}>
+    <InViewOnly person={principal.id} companies={principal.entityIds.join()}>
       {children}
     </InViewOnly>
   );
