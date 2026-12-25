@@ -563,5 +563,79 @@ Reviewed at `db65f1376`. "Tried" means on a production build with the journeys' 
 
 ### Check of the fixes (seat 16, lane 998)
 
-In progress, 25-12-2026. Tried so far on a production build and a fresh seed: findings 1, 2, 3, 4 and 6 are mended by the way they were found, with a form taken by two people for two companies at once too. New so far: leads that came while a form was connected with nothing matched stay behind for good when the form is then moved to another company, though the page says they come in "as soon as the form is saved"; a Tally computer with records set aside is still "Working" and "Up to date" in green on the Tally page.
-Also tried: 5, 7, 8, 9, 10, 11 and 12 are mended by the way they were found. "Yes. All 7 connections that are set up work." was still said over: 12 customers' messages to a WhatsApp number no company has here (another company's messages went through); a system whose messages are let in only one time in three; 30 leads turned away before the secret was put right; 90,000 Tally changes that do not come although the computer signs on time. A limit raised after it was spent leaves "makes no more calls until tomorrow"; the group's limit spent does not show when one company is viewed; three posts by a stranger without any signature turn the answer to No.
+**Verdict: not yet, one short round.** All fourteen findings that were to be mended are, and the rule was truly turned round: a store that is down, a round that never ran, a system never heard from are no longer a Yes. Of the broken states I chose, two still give a green Yes over customers' messages that are lost: a setting that goes missing after the system worked (A), and messages to a WhatsApp number no company has (B). Both are small. C to H belong in the same round if it is open; I to K can follow.
+
+Checked at `ef87bf89b`, 25-12-2026, on a production build and a fresh seeded database, in the browser, with real webhook posts, signed calls of a made-up office computer, the app's own acts, and rows where no act makes the state.
+
+**The findings of lane 983 again, by the way each was found**
+| # | Now | What I did, and what I saw |
+|---|---|---|
+| 1 | Mended | Four leads and a trial lead from two unconnected Google forms: "5 leads wait for a form nobody connected". Form one was saved by two people at the same moment for two companies: one was told "3 leads that waited for Review form one came in.", the other "This form is already connected to a company". Three leads, once each, all in the first company; the other form's lead still waits, with its line. Saved again with a double press: nothing twice. Disconnected, a lead sent, connected again: it came in, as the question promises. One way is left open: H |
+| 2 | Mended | 40 updates unsent for three days: No, "40 updates have waited over an hour", since when, both with old rounds and with rounds that run. No round for 24 minutes: not known. The count can be too high: K |
+| 3 | Mended | Tally closed: "Quiet, the office computer answers, and Tally is closed on it", grey on both pages, "Tally is not open there, since ...". After 26 hours: a task, naming the company. Well again: green |
+| 4 | Mended | 30 messages refused at each of three systems: No, each named, with since when. No keys at all: "Not set up", not counted. But see A |
+| 5 | Mended | All stopped at Shakti Supreme, seen from All companies: "Stopped", by whom, when, and where no limit is set; Call notes "Works in 2 companies". Limit ₹0: "Off, no daily limit", on both pages |
+| 6 | Mended | 55 newer WhatsApp failures: the older Google form keeps its line, and the count says 55 |
+| 7 | Mended | "Facebook did not give 2 leads", with the Page access key; three calls 20 days old: "The first came in 05-12-2026", no "last 24 hours" |
+| 8 | Mended | ₹105.72 of ₹100: "Off for today, limit spent" on both pages. Five runs without the service: "AI service does not answer". No key: "Off, no AI service" on every row, no green. But see F and G |
+| 9 | Mended | Talks stopped: "Quiet. Stopped by a person.", since when, "6 of 7 connections work" |
+| 10 | Mended on the first page | 12 records set aside, a computer never heard, one that reads no company: tasks. 14 minutes late: not known. The Tally page still shows green over the first: J |
+| 11 | Mended | The log's View names the office computer and says "Stopped at" |
+| 12 | Mended | Since when stands on each line I made that has it |
+| 13 | Mended | Text at 200 %: nothing moves sideways at 1280 and 400, on eleven pages. (At 320 px three still do, by 32 to 65 px; that is beyond what the standard asks) |
+| 14 | Mended | At 320 px the filters and the three tabs are in sight; every thing to do has its button under it |
+| 15 | Stays, the lead's word | |
+
+**Broken states nobody named**
+| State | What is so | What the pages say | What a person does, and is it right |
+|---|---|---|---|
+| One company of four: 12 customers write to a WhatsApp number no company has here; another company's messages go through | Twelve messages are dropped, no chat, no lead, no caller told | First page: WhatsApp "Working. The last message went through.", "14 messages in". Details: handled | Nothing. **Wrong** (B) |
+| Comes and goes: two of three WhatsApp messages refused, every third let in | 30 lost and 15 in, in a run | "Working", "100 turned away" in plain text; with the rest well, **"Yes. All 7 connections that are set up work."** | Nothing. **Wrong** (C) |
+| Over, but not seen: Google's key was wrong, 30 leads turned away, then put right | 30 leads never stored; they are only in Google's own list | "Working. The last message went through." and Yes | Nothing; nobody fetches the 30. **Wrong** (C) |
+| Two faults at once on Calls: the address for calls received has the wrong secret, and the messages of calls made are stuck | Both | No; both lines, each with since when | Calls the developer for both. **Right**, though "nothing it sends comes in" is true of calls received only |
+| Tally signs every five minutes, 90,000 changes to come, and none comes | Accounts work from old records | "Working. Every office computer answers, with Tally open."; the Tally page "Working" in green, "90,000 changes to come" in blue | Waits. Right in the first hours, **wrong** after a day (D) |
+| Also: every setting of the five systems goes missing on a server that heard 39 WhatsApp messages today | Every customer message is refused | "Not set up. The developer has not set it up yet." beside "39 messages in", and **"Yes. All 3 connections that are set up work."** | Nothing. **Wrong** (A) |
+| Also: the opposite, a limit raised after it was spent | It works again | "Off for today, limit spent ... no more calls until tomorrow" | Raises it again. **Wrong** (F) |
+
+**New findings**
+| | Severity | Where | The case | Smallest mend |
+|---|---|---|---|---|
+| A | High | `connections.ts:311` (`noSettings`) | A system that worked and lost its setting (a release with a value left out; a hosted server starts without it, `auth/deps.ts`) counts as never set up, so its silence makes the answer Yes. `noForm` has the guard "nothing ever came in"; this rule has none. Tried | "Not set up" only when nothing was ever received; otherwise it needs a person: "Its setting is missing on the server. Tell the developer." |
+| B | High | `connections.ts` (WhatsApp's rules); `app.webhook_health`, 0478 | A message to a number of no company is marked handled with `whatsapp_number_unknown`. The function leaves it out of "last handled", so with no other company it would be not known; any other company's message hides it. Tried with 12 signed messages. `main` drops them too, without calling it working | One more cause in `failures` for such messages of the last day, and a line: "12 messages came to a number no company has here", to the developer |
+| C | Medium | `connections.ts:240` (`turnedAway`) | One message let in wipes out every refusal before it, so a fault that comes and goes, or one that is over with leads lost, is Working. Tried | A second line when the day's refusals are three or more and one was let in since: "30 were turned away today and are not here. Look for them in Google Ads." It need not be a No |
+| D | Medium | `connections.ts:534` (`computer_answers`) | Changes to come, with no record received for days, is Working. Tried by a sign and rows; I did not make a real computer do it | With changes to come and no record for 24 hours: not known |
+| E | Medium | `connections.ts:240`; `webhooks/refusals.ts` | **An alarm over something fine.** Three posts by a stranger with no signature at all, to a public address, turn the answer to No and tell the developer that the secrets differ. For Google's forms it would stand until the next lead, up to 30 days. Tried on WhatsApp | Keep the times of wrong signatures only; one without a signature is counted, not alarmed |
+| F | Medium | `packages/domain/src/queries/agents/settings.ts:155` | After the limit is raised, the last run is still `cap_reached`, so both pages go on saying it is off until tomorrow, beside "A higher limit lets it go on today". It goes right with its next run. Tried | Count the refusal only when it is newer than the setting's last change |
+| G | Medium | `settings.ts:148` (`everywhere`) | The group's limit is summed over the companies viewed. With ₹0.54 spent of ₹0.50, All companies says "Off for today, limit spent" and the same assistant opened for Agro Solar Hub says "Asks first", for its own Executive too. Tried | Ask the database whether the group's limit is spent, yes or no, with no other company's amount |
+| H | Medium | 0478, `ingest_source_release` (line 208); `systems.connections.detail.form_not_matched` | Two leads came while a form was connected to Shakti Supreme with nothing matched; it was disconnected and connected, matched, to RCREF. The two stay behind, "Match the questions ... as soon as the form is saved" stays, and saving again does nothing. Only Process again in the details brings them in, to RCREF. Tried. Not taking another company's messages is right in itself | When a form is disconnected, its waiting messages go back to "nobody connected", filed under no company |
+| I | Medium | the merge | `main` has 0477 and 0478 of its own now, and `git merge-tree` names conflicts in `en.json`, the privacy pages, `tally.spec.ts`, `incidents.md` and the journal. `main`'s two touch none of this slice's functions | Move both behind `main`'s last with later times, as the report says; build the data documents again |
+| J | Low | `screens/tally-standing.ts`; `systems.connections.reason.tally_closed` | With 12 records set aside the Tally page has "Working" and "Up to date" in green, where the first page's button leads. With one of two companies closed, "Tally is closed on it", though the other comes in | No green with records set aside; name the company that is closed |
+| K | Low | `connections.ts:565`; `reason.no_computer`; `settings.ts` | One update two hours old and 25 made this minute, of one kind: "33 updates have waited over an hour" (every waiting one of that kind is counted). An Executive of one company reads "No office computer is added yet" with one on the Tally page. An AI service that fails four times in five is "Works" | Leave the number out, or count the late ones; "No office computer reads this company yet"; say the share of failures |
+
+**What the fixes brought, found sound**
+- **The new functions.** The two for lead forms run with their owner's rights, both and the changed health function with an empty `search_path`; each checks its permission itself. Called by hand as the app's own database user: refused without the permission, with a narrower one, and as nobody; from another company what came in counts as nought. With four messages laid down for one form (filed under nobody, under its own company, under another company, and failed for another cause) its own company takes back the first two and no more, and another company takes none. No right for `public` or the reporter; the one that writes is closed to the reader.
+- **Who stopped it, and when.** The app's user may not change `stopped_at`, `stopped_by` or `unreachable_since`; the trigger writes them. It does hold the right to insert the first two, against the migration's own note; the trigger overwrites what is given: a stop inserted with a time of 2020 came back with the moment it was made.
+- **The sentences.** All 104 new or changed ones read: plain, no codes or inner names. Not true in every case: `turned_away` (E), `form_not_matched` (H), `limitSpentDetail` (F), `no_settings` (A), `no_computer` (K).
+- **Form.** axe clean on 14 pages in six settings (1280, 400 and 320 px, light and dark); no sideways scroll, 200 % zoom included. By keyboard six pages were walked: the order follows the page and every stop has its ring. With no signal three acts keep the page and say why.
+
+**Scores, by the ten points**
+| Screen | Last time | Now | What keeps it from 10 |
+|---|---|---|---|
+| Is everything working? | 4 | 7 | A to E; without A and B, 9 |
+| Connections in detail | 7 | 8 | long; does not name the messages to an unknown number |
+| Tally | 6 | 8 | D, J |
+| Set up a computer | 9 | 9 | leaving does not say the key is lost |
+| Versions | 9 | 9 | the form stands over the list |
+| Assistants | 5 | 8 | F, G |
+| One assistant | 7 | 8 | F, G |
+| Its record; what it did; one run | 9 | 9 | equal failures fill the page |
+| Privacy cases and incidents | 9 | 9 | two rows of tabs |
+| Activity log | 8 | 9 | filters take four lines on a phone |
+
+The ten points: 1 to 4 and 6 to 9 met (7 and 8 by the report; I did not measure weight or compare pictures); **5, words and states, not met** (A, B); **10, every screen at 9, not met.**
+
+**Not checked**
+- Not run: the security suites, lint, typecheck and every journey. Run: the build, the seed, the sign-in set-up (20 passed) and the unit tests of the verdict, the webhooks, the assistants and Tally (248 passed (248)).
+- Facebook's leads read from a real Page; a list of Facebook's with forms of two companies in one message; more than 1,000 waiting leads; leads not read within the 8 seconds.
+- A failed or paused scheduled task, a number rated Low and the day's WhatsApp limit: only their rules were read.
+- The branch joined with today's `main`; two servers at once; a real phone or screen reader.
