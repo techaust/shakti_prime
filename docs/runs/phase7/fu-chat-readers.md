@@ -168,8 +168,46 @@ What passes on the old rule too, and why it is there:
 
 ### 25-12-2026, seat 5 (lane 1135): the matrix and the cost
 
-*Being written.* The matrix is run: 607 chats, the 11 roles in one company and all 121 pairs of roles in two, with one company chosen, the other and both, on both connections, for the chat, its messages, its files and the times offered in it: no answer differs from the rule, nor from the old rule with the old policy put back.
+*The cost at volume and the verdict follow.* **Run** marks what I ran, **read** what I only read.
 
-Also run, each answered as the rule says: a lead given to another, lost, its customer joined into another and separated, a lead put away, a case in hand, the customer erased (by the app's own commands); a role changed and taken away while a request is open (the open one keeps its answer, the next has the new one); the six agents with and without a chat bound, the workers, the connector; twelve kinds of missing or half settings; the read of the times for every role. 822 tests of the assistants, the workers and the messages pass.
+**1. Medium. With All companies chosen, a person of two roles loses chats that one of the companies alone still gives them** (`packages/db/migrations/0501_fu_chat_readers_rls.sql:44-52` with `intersectGrants()`, `packages/domain/src/auth/resolve-principal.ts:99`; the chat's actions, `apps/web/src/actions/messaging.ts:121-150`).
+- **Who.** All companies gives a person only the rights that both roles hold, each at the narrower reach. The old policy asked for `crm.account.read`, which ten of the eleven roles hold, so the chats stayed. The new one asks besides for `crm.lead.read` or `messaging.send`, which an Inventory Manager and a Field Engineer do not hold: with either of them as the second role both rights are gone. With a Project Manager or Accounts as the second role only `messaging.send` is gone, so the chats of customers with no lead are.
+- **Which chats (run).** 28 of the 55 pairs of two different roles lose some. Of my 607 chats, those lost under All companies that the role in the chat's own company still reads:
 
-First finding, to be written out: with All companies chosen, a person with two roles loses chats that the one company alone still gives them, and is told that only people who work with the customer's leads can read them.
+| Role in company 1 and in company 2 | Read under All before, now | Lost, though the chat's company alone gives it |
+|---|---|---|
+| General Manager, Inventory Manager | 600, 0 | 300 |
+| Executive, Inventory Manager | 600, 0 | 300 |
+| Accounts, Inventory Manager | 600, 0 | 200 |
+| Project Manager, Inventory Manager | 600, 0 | 200 |
+| Tele-caller, Lead Converter, Store Manager or Sales Team Lead, with Inventory Manager | 148, 0 | 74 |
+| the same four, General Manager or Executive, with Field Engineer | 148, 0 | 74 |
+| General Manager or Executive, with Project Manager or Accounts | 600, 400 | 100 |
+| a seller, with Project Manager or Accounts | 262, 152 | 86 |
+
+  The rights were made by the app's own `resolvePrincipalFromGrants()` from rows of `user_entity_roles`, and read on both connections.
+- **The words shown (read).** The customer opens as before, since `crm.account.read` is left. Its WhatsApp part says: *This customer has a WhatsApp chat with us. Only people who work with the customer's leads can read it.* That is said to the General Manager of the company, or to the caller whose own lead it is. It is untrue of them, and nothing tells them to choose the company.
+- **Was it so before?** No: before this slice each of them read these chats under All companies. The narrower rights are older than the slice: under All they could not answer the chat, nor see the lead, before either. The early check's "Executive, General Manager: the same, loses nothing" holds for one company, or for the same role in several; it does not hold here.
+- **The smallest fix.** `readAcrossCompanies()` is the right kind of thing and not enough by itself: it, and `companyScope()` under `chatScope()`, narrow the companies and keep the rights both roles share, and they do so only for a reader of a team. What is needed is the role the person has in the chat's company, which `currentPrincipalIn(entityId)` already answers (`apps/web/src/auth/current-principal.ts:88`, used by `actions/support.ts`). `listAccountThreads`, `customerChatFacts` and `loadThread` name their company, so they can read as that principal, and so should the files and voice notes opened from the chat; one case with a General Manager who is an Inventory Manager elsewhere holds it. If that is not wanted now, the sentence must at least be true: for a person of several roles it should say to choose the company.
+
+**2. Low. Parts of the rule that can be taken out with no test failing (run).** I took 22 parts out of the database one at a time, ran `chat-readers`, `agent-thread-binding` and `whatsapp` (117 tests) on each, and put the migration's text back; its fingerprint is the same as at the start. Fifteen make a test fail: a lead put away, a lead of another company, the customer who must open, an agent with no chat bound, the right to write, a chat with no customer, an agent's own branch, the company, the privacy case (its branch, its right, its being open), and of the times the person, the customer, the company and the newest message. Seven do not:
+
+| Taken out | What it would do | Worth a test |
+|---|---|---|
+| in `app.privacy_case_customer()`, the case's company (`r.entity_id = p_entity`) | a case in one company opens the customer's chat in another to whoever handles cases in both | yes: the present case asks as a handler of the other company alone, whom the policy's own line already stops |
+| in the same function, the company of the request | asked directly, it answers yes or no about a company outside the request | yes, one line |
+| in `app.whatsapp_customer_facts()`, `o.archived_at is null` | a person whose only lead there is put away is told the times of a customer they may not open | yes, one line |
+| `app_reader` on the policy | every read of a chat on the readers' connection finds nothing | being run against the wider suites |
+| the chat's own lead in the question of who may write | nothing for the seeded roles: whoever writes by that lead reads by it | no |
+| `messaging.send` for the company, asked once | nothing but speed | no |
+| in the times, the way through a lead | nothing: whoever opens the customer by a lead reads the chat itself | no |
+
+**What I ran and found sound**
+- **The matrix.** The expected answer worked out by a script from the rows and the rule's words. 607 chats; eleven roles in one company, with a team and without; all 121 pairs of roles in two companies, with the one chosen, the other, and both; threads, messages, files (photo, paper, voice note) and the times offered; both connections, and the old policy put back in a transaction rolled back. 2,964,588 answers, none wrong. In one company nobody gains a chat. It holds chats of a number out of use, chats with no customer, customers of two companies with their lead in one and the chat in the other, and cases in hand, closed, by the person, by the lead and of the other company.
+- **A customer with no lead at all** is read by the Executive, the General Manager, and the seller or team lead who looks after them; by Accounts and the Project Manager no longer. That is what the early check says and the lead approved.
+- **A customer's life, by the app's own commands:** the lead given to another, lost, two customers joined and separated, a lead put away, a case in hand, the customer erased. 660 answers, none wrong. After an erasure the chat has no number and no words, and Accounts no longer reads it.
+- **A role changed or taken away while a request is open:** that request keeps its answer, the next one has the new role's.
+- **The agents:** the Chief of Staff and Sizing read 600 of 606 chats with none bound before, and none now; with a chat bound each agent reads the same as before. The workers and the connector read none, before and now. 822 tests of the assistants, the workers and the messages pass, so no job rested on what the two lost.
+- **Settings missing or half there:** no context, no companies, `{}`, `{NULL}`, no rights, a made-up company: nothing. A company the person does not hold is refused by `withRequestContext()` (read). A General Manager's rights with no person set read as they did before the slice.
+- **The times:** for each role exactly the customers they may open, 6,622 answers; refused with no context, with no person and outside the request; the reporter's, sign-in, outbox and webhook logins can call neither function.
+- **The migration (read):** no later text of the policy on `origin/main` or `join/two`; the bound chat of 0213 is kept; both functions set `search_path`, are taken from `public` and `readonly_reporter` and given to both connections.
